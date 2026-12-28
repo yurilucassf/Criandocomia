@@ -642,8 +642,8 @@ export class Pitch3DEngine {
         this.opponents.push(def);
       });
 
-      this.camPosGoal.set(sideX * 0.72, 2.65, distZ + 5.8);
-      this.camLookGoal.set(sideX * 0.15, 1.15, GOAL_Z);
+      this.camPosGoal.set(sideX * 0.72, 3.05, distZ + 7.8);
+      this.camLookGoal.set(sideX * 0.15, 0.55, GOAL_Z);
     } else if (play.type === 'freekick') {
       const sideX = (Math.random() > 0.5 ? 1 : -1) * (1.8 + Math.random() * 1.8);
       this.ballPos.set(sideX, BALL_RADIUS, -0.8);
@@ -661,14 +661,14 @@ export class Pitch3DEngine {
       });
 
       this.goalkeeper.position.set(-Math.sign(sideX) * 1.35, 0, GOAL_Z + 0.55);
-      this.camPosGoal.set(sideX * 0.92, 2.45, 5.2);
-      this.camLookGoal.set(sideX * 0.2, 1.35, GOAL_Z + 1.0);
+      this.camPosGoal.set(sideX * 0.92, 2.75, 6.4);
+      this.camLookGoal.set(sideX * 0.2, 0.95, GOAL_Z + 1.0);
     } else if (play.type === 'penalty') {
       this.ballPos.set(0, BALL_RADIUS, -7.0);
       this.hero.position.set(-0.28, 0, -5.8);
       this.hero.rotation.y = 0;
-      this.camPosGoal.set(0.35, 2.35, -1.0);
-      this.camLookGoal.set(0, 1.15, GOAL_Z);
+      this.camPosGoal.set(0.35, 2.65, 0.1);
+      this.camLookGoal.set(0, 0.85, GOAL_Z);
     } else if (play.type === 'pass') {
       const kit = getKitPreset(this.playerConfig?.kitId);
       this.ballPos.set(-0.6, BALL_RADIUS, -0.8);
@@ -706,8 +706,8 @@ export class Pitch3DEngine {
         this.opponents.push(def);
       });
 
-      this.camPosGoal.set(-side * 1.5, 9.2, 6.8);
-      this.camLookGoal.set(side * 0.9, 0.5, -11.4);
+      this.camPosGoal.set(-side * 1.5, 9.6, 9.3);
+      this.camLookGoal.set(side * 0.9, -0.1, -10.4);
     } else if (play.type === 'tackle') {
       // 1v1 Defensive duel: opponent dribbles toward our hero!
       this.hero.position.set(0, 0, -2.5);

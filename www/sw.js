@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gingaswipe-v1';
+const CACHE_NAME = 'gingaswipe-v2';
 const CORE_ASSETS = [
   './',
   './index.html',

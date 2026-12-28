@@ -193,17 +193,17 @@ function openCreator() {
 }
 
 function getPlayInstruction(type) {
-  if (type === 'pass') return 'Conduza ou deslize curvando até o alvo azul do companheiro';
-  if (type === 'dribble') return 'Use o direcional, toque em Drible (ou arraste de lado) e finalize!';
-  if (type === 'tackle') return 'Quando o anel ficar DOURADO, deslize rápido para dar o bote!';
-  if (type === 'freekick') return 'Desenhe um arco por fora ou por cima da barreira!';
-  if (type === 'penalty') return 'Escolha o canto e deslize na velocidade desejada';
-  return 'Cuidado com a marcação! Drible ou deslize para chutar com curva';
+  if (type === 'pass') return 'Passe pro colega (#9/#11) ou chute no gol';
+  if (type === 'dribble') return 'Deslize p/ driblar · Puxe pro gol p/ chutar';
+  if (type === 'tackle') return 'Anel DOURADO: deslize rápido p/ dar o bote!';
+  if (type === 'freekick') return 'Desenhe um arco por fora da barreira!';
+  if (type === 'penalty') return 'Escolha o canto e deslize na força certa';
+  return 'Deslize p/ driblar, passar ou chutar no gol';
 }
 
 function handlePlayStateChange(playState) {
-  const showCarry = (playState === 'carry' || playState === 'rebound') && state.mode !== 'title' && state.mode !== 'creator';
-  $('carry-controls').classList.toggle('hidden', !showCarry);
+  // Pure Star-Soccer / Soccer-Superstar slide-dribble: keep virtual joystick hidden!
+  $('carry-controls').classList.add('hidden');
   if (playState === 'rebound') {
     $('play-instruction').textContent = 'Bola viva no rebote! Chegue antes da zaga!';
   } else if (playState === 'carry' && engine?.currentPlay?.type) {
@@ -466,7 +466,7 @@ function handlePlayResult(res) {
 
   // Stage 2: 3-rep Interactive 3D Drill!
   if (state.mode === 'drill' && state.drill) {
-    const isHit = res.variant === 'success' || res.variant === 'golaco';
+    const isHit = res.variant === 'success' || res.variant === 'golaco' || Boolean(res.assistCredited);
     if (isHit) state.drill.hits += 1;
     state.drill.rep += 1;
 
@@ -498,6 +498,10 @@ function handlePlayResult(res) {
   const isPlayerHome = m.kind !== 'league' || m.fixture?.isHome;
   const addPlayerGoal = () => { if (isPlayerHome) m.scoreHome += 1; else m.scoreAway += 1; };
   const addOppGoal = () => { if (isPlayerHome) m.scoreAway += 1; else m.scoreHome += 1; };
+
+  if (res.assistCredited) {
+    m.stats.assists += 1;
+  }
 
   if (res.outcome === 'goal' || res.outcome === 'golaco') {
     m.stats.goals += 1;

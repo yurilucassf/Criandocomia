@@ -16,7 +16,10 @@ export const HAIR_COLORS = [
   { id: 'brown', hex: '#4a2e1d', label: 'Castanho' },
   { id: 'blonde', hex: '#d7b46a', label: 'Descolorido' },
   { id: 'auburn', hex: '#7a331d', label: 'Ruivo' },
-  { id: 'silver', hex: '#c8cdd3', label: 'Platinado' }
+  { id: 'silver', hex: '#c8cdd3', label: 'Prata' },
+  { id: 'platinum', hex: '#f1f5f9', label: 'Platinado' },
+  { id: 'pink', hex: '#f43f5e', label: 'Rosa Star' },
+  { id: 'cyan', hex: '#38bdf8', label: 'Azul Star' }
 ];
 
 export const BOOT_COLORS = [

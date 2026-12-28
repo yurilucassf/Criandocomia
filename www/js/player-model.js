@@ -941,8 +941,23 @@ export function buildScoutModel() {
 export function animatePlayerPose(player, pose, t, kickPhase = 0) {
   const p = player?.userData?.parts;
   if (!p) return;
-  const { body, torso, head, leftArm, leftElbow, rightArm, rightElbow, leftLeg, leftKnee, rightLeg, rightKnee } = p;
+  const {
+    body,
+    torso,
+    head,
+    leftArm,
+    leftElbow,
+    rightArm,
+    rightElbow,
+    leftLeg,
+    leftKnee,
+    leftFoot,
+    rightLeg,
+    rightKnee,
+    rightFoot
+  } = p;
   const isLeft = player.userData.foot === 'left';
+  const lean = Math.max(-0.26, Math.min(0.26, -(player.userData.turnLean || 0)));
 
   // Neutral baseline
   body.position.set(0, 0.94, 0);
@@ -955,8 +970,10 @@ export function animatePlayerPose(player, pose, t, kickPhase = 0) {
   rightElbow.rotation.set(-0.34, 0, 0);
   leftLeg.rotation.set(-0.05, 0, 0);
   leftKnee.rotation.set(0.1, 0, 0);
+  if (leftFoot) leftFoot.rotation.set(0, 0, 0);
   rightLeg.rotation.set(-0.05, 0, 0);
   rightKnee.rotation.set(0.1, 0, 0);
+  if (rightFoot) rightFoot.rotation.set(0, 0, 0);
 
   if (pose === 'idle') {
     const breath = Math.sin(t * 2.1);
@@ -970,35 +987,73 @@ export function animatePlayerPose(player, pose, t, kickPhase = 0) {
     rightLeg.rotation.x = 0.04;
     leftKnee.rotation.x = 0.12;
     rightKnee.rotation.x = 0.08;
-  } else if (pose === 'run') {
-    const phase = t * 11.5;
+  } else if (pose === 'run' || pose === 'carry') {
+    const phase = player.userData.stridePhase ?? (t * 13.0);
     const s = Math.sin(phase);
     const c = Math.cos(phase);
-    body.position.y = 0.93 + Math.abs(c) * 0.055;
-    torso.rotation.set(0.2, -s * 0.12, 0);
-    leftLeg.rotation.x = s * 0.68;
-    rightLeg.rotation.x = -s * 0.68;
+    body.position.y = 0.91 + Math.abs(c) * 0.06;
+    body.rotation.set(0, s * 0.09, lean);
+    torso.rotation.set(pose === 'carry' ? 0.24 : 0.21, -s * 0.14, 0);
+    leftLeg.rotation.x = s * 0.82;
+    rightLeg.rotation.x = -s * 0.82;
     // Knees bend sharply on the backswing!
-    leftKnee.rotation.x = Math.max(0.12, -s * 1.15);
-    rightKnee.rotation.x = Math.max(0.12, s * 1.15);
-    leftArm.rotation.set(-s * 0.58, 0, 0.14);
-    rightArm.rotation.set(s * 0.58, 0, -0.14);
-    leftElbow.rotation.x = -1.25;
-    rightElbow.rotation.x = -1.25;
+    leftKnee.rotation.x = Math.max(0.14, -s * 1.38);
+    rightKnee.rotation.x = Math.max(0.14, s * 1.38);
+    if (leftFoot) leftFoot.rotation.x = s > 0 ? -0.18 * s : -0.32 * s;
+    if (rightFoot) rightFoot.rotation.x = -s > 0 ? 0.18 * s : 0.32 * s;
+    const armSpread = pose === 'carry' ? 0.34 : 0.18;
+    const armSwing = pose === 'carry' ? 0.56 : 0.66;
+    leftArm.rotation.set(-s * armSwing, 0, armSpread);
+    rightArm.rotation.set(s * armSwing, 0, -armSpread);
+    leftElbow.rotation.x = pose === 'carry' ? -1.08 : -1.22;
+    rightElbow.rotation.x = pose === 'carry' ? -1.08 : -1.22;
   } else if (pose === 'readyGk') {
-    const sway = Math.sin(t * 4.2);
-    body.position.y = 0.85 + Math.abs(sway) * 0.02;
+    const moving = Math.abs(kickPhase) > 0.05;
+    const shufflePhase = t * (moving ? 14.5 : 4.2);
+    const sway = Math.sin(shufflePhase);
+    const shift = moving ? Math.max(-1, Math.min(1, kickPhase / 2.2)) : 0;
+    body.position.y = 0.85 + Math.abs(sway) * (moving ? 0.045 : 0.02);
+    body.rotation.z = -shift * 0.12;
     torso.rotation.x = 0.28;
     head.rotation.x = -0.22;
     // Athletic low crouch with arms wide and gloves ready forward
-    leftLeg.rotation.set(-0.42, 0, -0.18);
-    rightLeg.rotation.set(-0.42, 0, 0.18);
-    leftKnee.rotation.x = 0.62;
-    rightKnee.rotation.x = 0.62;
-    leftArm.rotation.set(-0.45, 0, 0.72);
-    rightArm.rotation.set(-0.45, 0, -0.72);
+    leftLeg.rotation.set(-0.42 + (moving ? sway * 0.26 : 0), 0, -0.18);
+    rightLeg.rotation.set(-0.42 - (moving ? sway * 0.26 : 0), 0, 0.18);
+    leftKnee.rotation.x = 0.62 + (moving ? Math.max(0, -sway * 0.35) : 0);
+    rightKnee.rotation.x = 0.62 + (moving ? Math.max(0, sway * 0.35) : 0);
+    leftArm.rotation.set(-0.45, 0, 0.72 + (moving ? sway * 0.1 : 0));
+    rightArm.rotation.set(-0.45, 0, -0.72 - (moving ? sway * 0.1 : 0));
     leftElbow.rotation.x = -0.78;
     rightElbow.rotation.x = -0.78;
+  } else if (pose === 'volley') {
+    // Airborne Soccer-Superstar side volley strike pose
+    const k = Math.max(0, Math.min(1, kickPhase));
+    const kickLeg = isLeft ? leftLeg : rightLeg;
+    const kickKnee = isLeft ? leftKnee : rightKnee;
+    const kickFoot = isLeft ? leftFoot : rightFoot;
+    const trailLeg = isLeft ? rightLeg : leftLeg;
+    const trailKnee = isLeft ? rightKnee : leftKnee;
+    const leanSide = isLeft ? 1 : -1;
+
+    body.position.y = 1.08 + Math.sin(k * Math.PI) * 0.12;
+    body.rotation.set(-0.25, leanSide * -0.28, leanSide * 0.78);
+    torso.rotation.set(0.14, leanSide * 0.2, 0);
+    if (k < 0.35) {
+      const w = k / 0.35;
+      kickLeg.rotation.x = -0.55 * w;
+      kickKnee.rotation.x = 1.15 * w;
+    } else {
+      const s = Math.min(1, (k - 0.35) / 0.65);
+      kickLeg.rotation.x = -0.55 + s * 1.92;
+      kickKnee.rotation.x = Math.max(0.06, 1.15 * (1 - s * 1.15));
+      if (kickFoot) kickFoot.rotation.x = 0.35 * s;
+    }
+    trailLeg.rotation.x = -0.32;
+    trailKnee.rotation.x = 1.15;
+    leftArm.rotation.set(-0.25, 0, 1.35);
+    rightArm.rotation.set(-0.25, 0, -1.35);
+    leftElbow.rotation.x = -0.35;
+    rightElbow.rotation.x = -0.35;
   } else if (pose === 'kick') {
     // PES-style finesse/power strike biomechanics
     const kickLeg = isLeft ? leftLeg : rightLeg;
@@ -1052,33 +1107,24 @@ export function animatePlayerPose(player, pose, t, kickPhase = 0) {
     rightLeg.rotation.x = -Math.sin(t * 7.5) * 0.22;
     leftKnee.rotation.x = 0.28;
     rightKnee.rotation.x = 0.28;
-  } else if (pose === 'carry') {
-    const phase = t * 12.8;
-    const s = Math.sin(phase);
-    const c = Math.cos(phase);
-    body.position.y = 0.9 + Math.abs(c) * 0.04;
-    torso.rotation.set(0.24, -s * 0.14, 0);
-    leftLeg.rotation.x = s * 0.56;
-    rightLeg.rotation.x = -s * 0.56;
-    leftKnee.rotation.x = Math.max(0.18, -s * 0.95);
-    rightKnee.rotation.x = Math.max(0.18, s * 0.95);
-    leftArm.rotation.set(-s * 0.45, 0, 0.34);
-    rightArm.rotation.set(s * 0.45, 0, -0.34);
-    leftElbow.rotation.x = -1.05;
-    rightElbow.rotation.x = -1.05;
   } else if (pose === 'dribbleCut') {
+    // Active leg-pumping lateral cut so legs never freeze during dribbles!
     const dir = kickPhase >= 0 ? 1 : -1;
-    body.position.y = 0.85;
-    body.rotation.set(0.08, dir * 0.22, dir * -0.26);
-    torso.rotation.set(0.28, dir * -0.24, dir * -0.18);
-    leftLeg.rotation.set(-0.28, 0, dir * -0.38);
-    rightLeg.rotation.set(0.32, 0, dir * 0.32);
-    leftKnee.rotation.x = 0.68;
-    rightKnee.rotation.x = 0.48;
-    leftArm.rotation.set(-0.2, 0, dir > 0 ? 0.82 : 0.42);
-    rightArm.rotation.set(-0.2, 0, dir > 0 ? -0.42 : -0.82);
-    leftElbow.rotation.x = -0.8;
-    rightElbow.rotation.x = -0.8;
+    const phase = player.userData.stridePhase ?? (t * 16.5);
+    const s = Math.sin(phase);
+    body.position.y = 0.87 + Math.abs(Math.cos(phase)) * 0.04;
+    body.rotation.set(0.1, dir * 0.18, dir * -0.24);
+    torso.rotation.set(0.26, dir * -0.22, dir * -0.14);
+    leftLeg.rotation.set(s * 0.78, 0, dir * -0.24);
+    rightLeg.rotation.set(-s * 0.78, 0, dir * 0.24);
+    leftKnee.rotation.x = Math.max(0.2, -s * 1.32);
+    rightKnee.rotation.x = Math.max(0.2, s * 1.32);
+    if (leftFoot) leftFoot.rotation.x = s > 0 ? -0.2 * s : -0.34 * s;
+    if (rightFoot) rightFoot.rotation.x = -s > 0 ? 0.2 * s : 0.34 * s;
+    leftArm.rotation.set(-s * 0.45 - 0.18, 0, dir > 0 ? 0.85 : 0.42);
+    rightArm.rotation.set(s * 0.45 - 0.18, 0, dir > 0 ? -0.42 : -0.85);
+    leftElbow.rotation.x = -0.85;
+    rightElbow.rotation.x = -0.85;
   } else if (pose === 'stumble') {
     const wob = Math.sin(t * 14);
     body.position.y = 0.84;
@@ -1120,6 +1166,25 @@ export function animateGoalkeeperDive(gk, worldDirX, diveProgress, heightFactor 
   const ease = 1 - Math.pow(1 - k, 2.2);
   const sign = worldDirX >= 0 ? 1 : -1;
 
+  // Central shot -> explosive vertical/forward 2-hand parry extension!
+  if (Math.abs(worldDirX) < 0.38) {
+    const jumpY = Math.sin(k * Math.PI * 0.85) * (0.34 + heightFactor * 0.68);
+    body.position.set(0, 0.86 + jumpY, 0);
+    body.rotation.set(0.12 * ease, 0, sign * 0.22 * ease);
+    torso.rotation.set(0.16, 0, 0);
+    head.rotation.set(-0.24, 0, 0);
+    const reachUp = -Math.PI * (0.52 + heightFactor * 0.46) * ease;
+    leftArm.rotation.set(reachUp, 0, 0.42 * ease);
+    rightArm.rotation.set(reachUp, 0, -0.42 * ease);
+    leftElbow.rotation.x = -0.22;
+    rightElbow.rotation.x = -0.22;
+    leftLeg.rotation.set(-0.18 * ease, 0, -0.14);
+    rightLeg.rotation.set(-0.12 * ease, 0, 0.14);
+    leftKnee.rotation.x = 0.42 * ease;
+    rightKnee.rotation.x = 0.32 * ease;
+    return;
+  }
+
   // Height arc lifts GK off the ground smoothly for high shots!
   const jumpY = Math.sin(k * Math.PI * 0.72) * (0.25 + heightFactor * 0.65);
   body.position.set(0, 0.85 - ease * 0.22 + jumpY, 0);
@@ -1130,11 +1195,8 @@ export function animateGoalkeeperDive(gk, worldDirX, diveProgress, heightFactor 
   head.rotation.set(-0.15, 0, sign * -0.25 * ease);
 
   // Stretch BOTH arms straight out toward the ball in the dive direction!
-  leftArm.rotation.set(-0.12, 0, sign === 1 ? -0.45 : 2.75 * ease);
-  rightArm.rotation.set(-0.12, 0, sign === 1 ? -2.75 * ease : 0.45);
-  // Lead hand fully reaches toward worldDirX
   if (sign === 1) {
-    // Diving toward world +X = GK's local -X (leftArm? Check: leftArm is at local -0.215 -> world +X!)
+    // Diving toward world +X = GK's local -X
     leftArm.rotation.set(-0.08, 0, -Math.PI * 0.92 * ease + 0.2);
     rightArm.rotation.set(-0.08, 0, -Math.PI * 0.82 * ease);
   } else {

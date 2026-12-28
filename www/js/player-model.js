@@ -1052,6 +1052,57 @@ export function animatePlayerPose(player, pose, t, kickPhase = 0) {
     rightLeg.rotation.x = -Math.sin(t * 7.5) * 0.22;
     leftKnee.rotation.x = 0.28;
     rightKnee.rotation.x = 0.28;
+  } else if (pose === 'carry') {
+    const phase = t * 12.8;
+    const s = Math.sin(phase);
+    const c = Math.cos(phase);
+    body.position.y = 0.9 + Math.abs(c) * 0.04;
+    torso.rotation.set(0.24, -s * 0.14, 0);
+    leftLeg.rotation.x = s * 0.56;
+    rightLeg.rotation.x = -s * 0.56;
+    leftKnee.rotation.x = Math.max(0.18, -s * 0.95);
+    rightKnee.rotation.x = Math.max(0.18, s * 0.95);
+    leftArm.rotation.set(-s * 0.45, 0, 0.34);
+    rightArm.rotation.set(s * 0.45, 0, -0.34);
+    leftElbow.rotation.x = -1.05;
+    rightElbow.rotation.x = -1.05;
+  } else if (pose === 'dribbleCut') {
+    const dir = kickPhase >= 0 ? 1 : -1;
+    body.position.y = 0.85;
+    body.rotation.set(0.08, dir * 0.22, dir * -0.26);
+    torso.rotation.set(0.28, dir * -0.24, dir * -0.18);
+    leftLeg.rotation.set(-0.28, 0, dir * -0.38);
+    rightLeg.rotation.set(0.32, 0, dir * 0.32);
+    leftKnee.rotation.x = 0.68;
+    rightKnee.rotation.x = 0.48;
+    leftArm.rotation.set(-0.2, 0, dir > 0 ? 0.82 : 0.42);
+    rightArm.rotation.set(-0.2, 0, dir > 0 ? -0.42 : -0.82);
+    leftElbow.rotation.x = -0.8;
+    rightElbow.rotation.x = -0.8;
+  } else if (pose === 'stumble') {
+    const wob = Math.sin(t * 14);
+    body.position.y = 0.84;
+    body.rotation.set(-0.18, wob * 0.2, wob * 0.34);
+    torso.rotation.set(-0.22, 0, -wob * 0.25);
+    leftArm.rotation.set(-0.4, 0, 1.35);
+    rightArm.rotation.set(-0.4, 0, -1.35);
+    leftLeg.rotation.set(0.32, 0, -0.25);
+    rightLeg.rotation.set(-0.22, 0, 0.25);
+    leftKnee.rotation.x = 0.65;
+    rightKnee.rotation.x = 0.45;
+  } else if (pose === 'gkRecover') {
+    const scr = Math.sin(t * 15);
+    body.position.y = 0.68 + Math.abs(scr) * 0.08;
+    body.rotation.set(0.42, 0, scr * 0.14);
+    torso.rotation.x = 0.35;
+    leftArm.rotation.set(-0.85, 0, 0.45);
+    rightArm.rotation.set(-0.85, 0, -0.45);
+    leftElbow.rotation.x = -0.65;
+    rightElbow.rotation.x = -0.65;
+    leftLeg.rotation.set(-0.55 + scr * 0.2, 0, -0.18);
+    rightLeg.rotation.set(-0.55 - scr * 0.2, 0, 0.18);
+    leftKnee.rotation.x = 0.95;
+    rightKnee.rotation.x = 0.95;
   }
 }
 

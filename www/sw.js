@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gingaswipe-v2';
+const CACHE_NAME = 'gingaswipe-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -13,7 +13,8 @@ const CORE_ASSETS = [
   './js/audio.js',
   './js/player-model.js',
   './js/pitch3d.js',
-  './js/peneira-career.js'
+  './js/peneira-career.js',
+  './js/season-engine.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -33,7 +34,6 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
-  // Network-first so local dev and updates never serve stale scripts
   event.respondWith(
     fetch(event.request)
       .then((response) => {

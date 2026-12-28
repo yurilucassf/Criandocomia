@@ -82,7 +82,7 @@
         </nav>
 
         <footer class="title-foot">
-          <span>Etapa 1 · Peneira, Uniforme 3D &amp; Motor de Curva</span>
+          <span>Etapa 2 · Temporadas, Drible, Rebote &amp; Treinador</span>
         </footer>
       </div>
     </section>
@@ -232,16 +232,16 @@
     </section>
 
     <!-- SCREEN 3: MATCH (Briefing + Narration Feed) -->
-    <section id="screen-match" class="screen" aria-label="Partida da Peneira">
+    <section id="screen-match" class="screen" aria-label="Partida">
       <!-- Compact Top Match HUD -->
       <header class="match-hud">
         <div class="hud-score-row">
           <div class="scoreboard" aria-live="polite">
-            <span class="team-code">VAR</span>
+            <span id="hud-code-home" class="team-code">VAR</span>
             <strong id="hud-score-home">0</strong>
             <span class="score-sep">×</span>
             <strong id="hud-score-away">0</strong>
-            <span class="team-code away">SEL</span>
+            <span id="hud-code-away" class="team-code away">SEL</span>
           </div>
           <div id="hud-clock" class="match-clock">00'</div>
           <div class="match-rating">
@@ -256,19 +256,19 @@
             <div class="meter-track"><div id="bar-energy" class="meter-fill energy" style="width: 100%"></div></div>
           </div>
           <div class="mini-meter">
-            <span>Olheiro</span>
+            <span id="hud-meter-label">Olheiro</span>
             <div class="meter-track"><div id="bar-scout" class="meter-fill scout" style="width: 22%"></div></div>
           </div>
         </div>
       </header>
 
-      <!-- Pre-Match Scout Briefing Panel -->
+      <!-- Pre-Match Briefing Panel -->
       <div id="panel-briefing" class="overlay-card">
         <div class="scout-header">
-          <div class="scout-avatar" aria-hidden="true">SV</div>
+          <div id="briefing-avatar" class="scout-avatar" aria-hidden="true">SV</div>
           <div>
-            <p class="scout-role">Olheiro Regional · Sub-20</p>
-            <h3>Seu Valdir está na arquibancada</h3>
+            <p id="briefing-role" class="scout-role">Olheiro Regional · Sub-20</p>
+            <h3 id="briefing-title">Seu Valdir está na arquibancada</h3>
           </div>
         </div>
         <p id="briefing-quote" class="scout-quote"></p>
@@ -298,12 +298,25 @@
           <span id="play-type-badge" class="play-badge">CHUTE</span>
           <span id="play-context-text" class="play-context">Peneira · 18'</span>
         </div>
-        <p id="play-instruction" class="play-instruction">Deslize para o gol e faça a curva</p>
+        <p id="play-instruction" class="play-instruction">Conduza, drible ou deslize para chutar com curva</p>
       </div>
+
+      <div id="play-event-pill" class="play-event-pill hidden" role="status"></div>
 
       <div id="play-telemetry" class="play-telemetry hidden">
         <span id="telemetry-power">Força 0 km/h</span>
         <span id="telemetry-curve">Curva 0%</span>
+      </div>
+
+      <!-- Carry & Skill Dribble Controls (only shown in carry / rebound states) -->
+      <div id="carry-controls" class="carry-controls hidden">
+        <div id="carry-stick" class="carry-stick" role="application" aria-label="Controle para conduzir a bola">
+          <div id="carry-knob" class="carry-knob"></div>
+          <span class="carry-label">Conduzir</span>
+        </div>
+        <button id="btn-skill-cut" class="skill-cut-btn" type="button" aria-label="Executar drible ou corte rápido">
+          Drible
+        </button>
       </div>
 
       <div id="training-toolbar" class="training-toolbar hidden">
@@ -311,9 +324,10 @@
           <button type="button" class="mode-btn active" data-train="shot">Chute</button>
           <button type="button" class="mode-btn" data-train="freekick">Falta</button>
           <button type="button" class="mode-btn" data-train="pass">Passe</button>
+          <button type="button" class="mode-btn" data-train="dribble">Drible</button>
           <button type="button" class="mode-btn" data-train="tackle">Desarme</button>
         </div>
-        <button id="btn-training-reset" class="btn btn-secondary btn-mini" type="button">Novo Lance</button>
+        <button id="btn-training-reset" class="btn btn-secondary btn-mini" type="button">Novo</button>
       </div>
 
       <div id="play-banner" class="play-banner hidden" role="status">
@@ -358,6 +372,175 @@
           <button id="btn-verdict-replay" class="btn btn-secondary" type="button">Jogar Peneira Novamente</button>
           <button id="btn-verdict-training" class="btn btn-ghost" type="button">Ir ao Treino Livre 3D</button>
         </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 6: CAREER HUB (ETAPA 2) -->
+    <section id="screen-career" class="screen" aria-label="Central da Carreira">
+      <div class="career-shell">
+        <header class="career-header">
+          <div class="career-player-id">
+            <div class="career-ovr-badge">
+              <span>OVR</span>
+              <strong id="career-ovr">58</strong>
+            </div>
+            <div class="career-id-text">
+              <strong id="career-player-name">—</strong>
+              <span id="career-club-line">—</span>
+            </div>
+          </div>
+          <div class="career-cal">
+            <strong id="career-day-label">Sem. 1 · Seg</strong>
+            <div class="career-energy-pill">
+              <span>Energia</span>
+              <strong id="career-energy-val">100%</strong>
+            </div>
+          </div>
+        </header>
+
+        <div class="career-tabs" role="tablist" aria-label="Abas da carreira">
+          <button id="ctab-agenda" class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="cpanel-agenda">Agenda</button>
+          <button id="ctab-train" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-train">Treinos</button>
+          <button id="ctab-coach" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-coach">Treinador</button>
+          <button id="ctab-table" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-table">Tabela</button>
+        </div>
+
+        <div class="career-scroll">
+          <!-- Tab: Agenda -->
+          <div id="cpanel-agenda" class="tab-panel active" role="tabpanel" aria-labelledby="ctab-agenda">
+            <div class="fixture-card">
+              <div class="fixture-top">
+                <span id="career-div-badge" class="pos-badge">Sub-20</span>
+                <span id="career-fixture-label" class="fixture-round">Rodada 1/14</span>
+              </div>
+              <div class="fixture-versus">
+                <strong id="fx-home-name">—</strong>
+                <span class="fx-x">×</span>
+                <strong id="fx-away-name">—</strong>
+              </div>
+              <div class="fixture-status-row">
+                <span id="career-squad-status" class="status-chip">Rotação (2º Tempo)</span>
+                <span id="career-last-res" class="fixture-last">—</span>
+              </div>
+            </div>
+
+            <div class="energy-bar-card">
+              <div class="energy-head">
+                <span>Fôlego Natural (sem comprar energia)</span>
+                <strong id="career-energy-text">100/100</strong>
+              </div>
+              <div class="meter-track"><div id="career-energy-bar" class="meter-fill energy" style="width: 100%"></div></div>
+              <p class="energy-tip">A energia se recupera naturalmente descansando entre os dias até o jogo de domingo.</p>
+            </div>
+
+            <div class="agenda-actions">
+              <button id="btn-rest-day" class="btn btn-secondary" type="button">Descansar 1 Dia (+22 Energia)</button>
+              <button id="btn-go-match" class="btn btn-primary" type="button">Ir para o Jogo</button>
+              <button id="btn-next-season" class="btn btn-gold hidden" type="button">Iniciar Próxima Temporada</button>
+            </div>
+
+            <div class="season-mini-stats" id="career-mini-stats"></div>
+          </div>
+
+          <!-- Tab: Treinos -->
+          <div id="cpanel-train" class="tab-panel" role="tabpanel" aria-labelledby="ctab-train">
+            <p class="panel-intro">Evolua seus atributos durante a semana (Seg–Sáb). No Campo 3D você ganha bônus de XP!</p>
+            <div id="career-train-list" class="train-list"></div>
+          </div>
+
+          <!-- Tab: Treinador -->
+          <div id="cpanel-coach" class="tab-panel" role="tabpanel" aria-labelledby="ctab-coach">
+            <div class="scout-header">
+              <div class="scout-avatar" aria-hidden="true">PM</div>
+              <div>
+                <p class="scout-role">Técnico Principal</p>
+                <h3>Prof. Marcos</h3>
+              </div>
+            </div>
+            <p id="coach-reply-box" class="scout-quote compact"></p>
+
+            <div class="trust-meters">
+              <div class="trust-row">
+                <span>Confiança do Técnico</span>
+                <strong id="val-trust">54%</strong>
+              </div>
+              <div class="meter-track"><div id="bar-trust" class="meter-fill scout" style="width: 54%"></div></div>
+
+              <div class="trust-row">
+                <span>Moral do Elenco</span>
+                <strong id="val-morale">58%</strong>
+              </div>
+              <div class="meter-track"><div id="bar-morale" class="meter-fill energy" style="width: 58%"></div></div>
+
+              <div class="trust-row">
+                <span>Apoio da Torcida</span>
+                <strong id="val-fans">32%</strong>
+              </div>
+              <div class="meter-track"><div id="bar-fans" class="meter-fill info" style="width: 32%"></div></div>
+            </div>
+
+            <div class="field">
+              <label>Metas Ativas</label>
+              <ul id="coach-objectives" class="goals-list compact"></ul>
+            </div>
+
+            <div class="field">
+              <label>Conversar com o Treinador (1x por semana)</label>
+              <div class="coach-talk-grid">
+                <button type="button" class="chip-btn" data-talk="ask_chance">Pedir mais chances</button>
+                <button type="button" class="chip-btn" data-talk="ask_focus">Onde preciso melhorar?</button>
+                <button type="button" class="chip-btn" data-talk="promise_big">Chamar a responsabilidade</button>
+                <button type="button" class="chip-btn" data-talk="ask_rest">Pedir descanso leve</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab: Tabela -->
+          <div id="cpanel-table" class="tab-panel" role="tabpanel" aria-labelledby="ctab-table">
+            <div class="offers-head">
+              <h3 id="table-div-title">Brasileiro Sub-20</h3>
+              <span>Toque no nome para editar</span>
+            </div>
+            <div class="table-wrap">
+              <table class="standings-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Clube</th>
+                    <th>PTS</th>
+                    <th>J</th>
+                    <th>V</th>
+                    <th>SG</th>
+                  </tr>
+                </thead>
+                <tbody id="career-standings-body"></tbody>
+              </table>
+            </div>
+            <p class="table-legend">G4 (top 4) classifica para Semifinal e Final mata-mata. Campeão garante acesso!</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 7: LEAGUE MATCH SUMMARY -->
+    <section id="screen-match-summary" class="screen" aria-label="Resumo da Partida">
+      <div class="verdict-card">
+        <header class="verdict-header">
+          <div>
+            <p id="summary-round-label" class="scout-role">Fim de Jogo · 90'</p>
+            <h2 id="summary-headline">Vitória!</h2>
+          </div>
+          <div class="verdict-rating-box">
+            <span>Nota</span>
+            <strong id="summary-rating">7.5</strong>
+          </div>
+        </header>
+
+        <div id="summary-scoreboard" class="summary-score-banner">RUB 2 × 1 ALV</div>
+        <div id="summary-stats" class="stats-row"></div>
+        <ul id="summary-notes" class="goals-list compact"></ul>
+
+        <button id="btn-summary-back-hub" class="btn btn-primary" type="button">Voltar à Central da Carreira</button>
       </div>
     </section>
 

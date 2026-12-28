@@ -498,10 +498,18 @@ export class Pitch3DEngine {
     this.particles = [];
     this.tackleRing = null;
     this.targetHalo = null;
+    this.presserRing = null;
+    this.reboundRing = null;
 
     // Active play state
     this.kickAnimTimer = 0;
     this.playClock = 0;
+    this.carryInput = { x: 0, y: 0 };
+    this.carryGraceTimer = 0;
+    this.dribbleCut = { active: false, timer: 0, dirX: 1, cooldown: 0 };
+    this.reboundCount = 0;
+    this.reboundInfo = { active: false, source: 'gk', gkRecoverTimer: 0, label: '' };
+    this.matchEnergy = 100;
     this.tackleWindow = { progress: 0, triggered: false, attackerStartX: 0, attackerStartZ: -12 };
     this.passTarget = new THREE.Vector3();
     this.runner = null;
@@ -1109,6 +1117,26 @@ export class Pitch3DEngine {
     this.targetHalo.visible = false;
     this.scene.add(this.targetHalo);
 
+    // Subtle turf ring under the nearest pressing opponent
+    this.presserRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.56, 0.72, 28),
+      new THREE.MeshBasicMaterial({ color: '#eab308', side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
+    );
+    this.presserRing.rotation.x = -Math.PI / 2;
+    this.presserRing.position.y = 0.035;
+    this.presserRing.visible = false;
+    this.scene.add(this.presserRing);
+
+    // Pulsing golden ring under loose ball during rebound race
+    this.reboundRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.45, 0.72, 32),
+      new THREE.MeshBasicMaterial({ color: '#facc15', side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
+    );
+    this.reboundRing.rotation.x = -Math.PI / 2;
+    this.reboundRing.position.y = 0.045;
+    this.reboundRing.visible = false;
+    this.scene.add(this.reboundRing);
+
     // Articulated human Goalkeeper with real gloves and colliders!
     this.goalkeeper = buildPlayerModel({
       skinTone: '#dfa97f',
@@ -1129,6 +1157,77 @@ export class Pitch3DEngine {
     this.goalkeeper.position.set(0, 0, GOAL_Z + 0.55);
     this.goalkeeper.rotation.y = Math.PI;
     this.scene.add(this.goalkeeper);
+  }
+
+  getActiveAttrs() {
+    return this.playerConfig?.attrs || POSITIONS[this.playerConfig?.position]?.attrs || POSITIONS.CA.attrs;
+  }
+
+  setMatchEnergy(energy) {
+    this.matchEnergy = clamp(Number.isFinite(energy) ? energy : 100, 15, 100);
+  }
+
+  setCarryInput(nx, ny) {
+    this.carryInput.x = clamp(Number(nx) || 0, -1, 1);
+    this.carryInput.y = clamp(Number(ny) || 0, -1, 1);
+  }
+
+  triggerSkillDribble(dirX = 0) {
+    if (this.mode !== 'play' || (this.playState !== 'carry' && this.playState !== 'rebound')) return false;
+    if (this.dribbleCut.cooldown > 0 || this.dribbleCut.active) return false;
+
+    let chosenDir = dirX;
+    if (Math.abs(chosenDir) < 0.1) {
+      // Auto-pick the side away from the closest pressing defender
+      let nearest = null;
+      let bestDist = Infinity;
+      for (const def of this.opponents) {
+        const d = Math.hypot(def.position.x - this.hero.position.x, def.position.z - this.hero.position.z);
+        if (d < bestDist) {
+          bestDist = d;
+          nearest = def;
+        }
+      }
+      if (nearest) {
+        chosenDir = nearest.position.x >= this.hero.position.x ? -1 : 1;
+      } else {
+        chosenDir = this.playerConfig?.foot === 'left' ? -1 : 1;
+      }
+    }
+
+    this.dribbleCut = {
+      active: true,
+      timer: 0.36,
+      dirX: Math.sign(chosenDir) || 1,
+      cooldown: 0.72
+    };
+    this.audio?.playTackle();
+    this.spawnTurfBurst(this.hero.position.clone(), 10);
+
+    // Check if we broke an encroaching defender's ankles ("Olé!")
+    let beatCount = 0;
+    for (const def of this.opponents) {
+      if ((def.userData.stunTimer || 0) > 0) continue;
+      const dist = Math.hypot(def.position.x - this.hero.position.x, def.position.z - this.hero.position.z);
+      if (dist > 0.35 && dist < 3.1) {
+        def.userData.stunTimer = 1.3;
+        beatCount += 1;
+      }
+    }
+    if (beatCount > 0) {
+      this.crowdExcitement = Math.max(this.crowdExcitement, 0.74);
+      this.audio?.setCrowdTension(0.72);
+      this.callbacks.onPlayEvent?.({
+        type: 'dribbleSuccess',
+        text: 'OLÉ! Que drible desconcertante!'
+      });
+    } else {
+      this.callbacks.onPlayEvent?.({
+        type: 'dribbleMove',
+        text: 'Corte rápido!'
+      });
+    }
+    return true;
   }
 
   setPlayerConfig(player) {
@@ -1177,6 +1276,12 @@ export class Pitch3DEngine {
     this.runner = null;
     this.tackleRing.visible = false;
     this.targetHalo.visible = false;
+    if (this.presserRing) this.presserRing.visible = false;
+    if (this.reboundRing) this.reboundRing.visible = false;
+    this.carryInput = { x: 0, y: 0 };
+    this.dribbleCut = { active: false, timer: 0, dirX: 1, cooldown: 0 };
+    this.reboundCount = 0;
+    this.reboundInfo = { active: false, source: 'gk', gkRecoverTimer: 0, label: '' };
     this.hidePreviewDots();
     this.clearBallTrail();
   }
@@ -1284,21 +1389,49 @@ export class Pitch3DEngine {
 
     if (play.type === 'shot') {
       const sideX = (Math.random() - 0.5) * 3.8;
-      const distZ = -4.2 - Math.random() * 2.2;
+      const distZ = -4.2 - Math.random() * 1.8;
       this.ballPos.set(sideX, BALL_RADIUS, distZ);
-      this.hero.position.set(sideX - 0.25, 0, distZ + 0.88);
+      this.hero.position.set(sideX - 0.22, 0, distZ + 0.85);
       this.hero.rotation.y = Math.atan2(sideX, -GOAL_Z - (-distZ)) * 0.22;
 
-      [-2.3, 2.4].forEach((dx, i) => {
+      [-2.1, 2.2].forEach((dx, i) => {
         const def = buildPlayerModel({ ...oppKit, jerseyNumber: i + 3, skinTone: i === 0 ? '#be7d52' : '#f2c9a8' });
-        def.position.set(sideX * 0.42 + dx, 0, GOAL_Z + 5.8 + i * 1.4);
+        def.position.set(sideX * 0.48 + dx, 0, GOAL_Z + 6.4 + i * 1.2);
         def.rotation.y = Math.PI;
+        def.userData.stunTimer = 0;
+        def.userData.role = i === 0 ? 'presser' : 'cover';
         this.scene.add(def);
         this.opponents.push(def);
       });
 
+      this.playState = 'carry';
+      this.carryGraceTimer = 0.58;
       this.camPosGoal.set(sideX * 0.72, 2.85, distZ + 7.6);
       this.camLookGoal.set(sideX * 0.15, 0.78, GOAL_Z);
+    } else if (play.type === 'dribble') {
+      const sideX = (Math.random() - 0.5) * 2.8;
+      this.ballPos.set(sideX, BALL_RADIUS, -1.2);
+      this.hero.position.set(sideX, 0, -0.35);
+      this.hero.rotation.y = 0;
+
+      // Two staggered defenders ready to press!
+      const d1 = buildPlayerModel({ ...oppKit, jerseyNumber: 5, skinTone: '#8e5531' });
+      d1.position.set(sideX + (sideX >= 0 ? -0.9 : 0.9), 0, -6.4);
+      d1.rotation.y = Math.PI;
+      d1.userData.stunTimer = 0;
+      d1.userData.role = 'presser';
+      const d2 = buildPlayerModel({ ...oppKit, jerseyNumber: 4, skinTone: '#f2c9a8' });
+      d2.position.set(sideX * 0.3 + (sideX >= 0 ? 1.8 : -1.8), 0, -11.2);
+      d2.rotation.y = Math.PI;
+      d2.userData.stunTimer = 0;
+      d2.userData.role = 'cover';
+      this.scene.add(d1, d2);
+      this.opponents.push(d1, d2);
+
+      this.playState = 'carry';
+      this.carryGraceTimer = 0.65;
+      this.camPosGoal.set(sideX * 0.7, 3.05, 6.2);
+      this.camLookGoal.set(sideX * 0.25, 0.85, GOAL_Z + 1.5);
     } else if (play.type === 'freekick') {
       const sideX = (Math.random() > 0.5 ? 1 : -1) * (1.8 + Math.random() * 1.8);
       this.ballPos.set(sideX, BALL_RADIUS, -0.8);
@@ -1356,10 +1489,14 @@ export class Pitch3DEngine {
         const def = buildPlayerModel({ ...oppKit, jerseyNumber: idx + 4, skinTone: idx === 0 ? '#59331d' : '#f2c9a8' });
         def.position.set(x, 0, -7.8 - idx * 1.2);
         def.rotation.y = Math.PI;
+        def.userData.stunTimer = 0;
+        def.userData.role = idx === 0 ? 'presser' : 'cover';
         this.scene.add(def);
         this.opponents.push(def);
       });
 
+      this.playState = 'carry';
+      this.carryGraceTimer = 0.72;
       this.camPosGoal.set(-side * 1.5, 9.6, 9.3);
       this.camLookGoal.set(side * 0.9, -0.1, -10.4);
     } else if (play.type === 'tackle') {
@@ -1396,6 +1533,7 @@ export class Pitch3DEngine {
 
     this.ball.position.copy(this.ballPos);
     this.audio?.setCrowdTension(0.42);
+    this.callbacks.onPlayStateChange?.(this.playState);
   }
 
   hidePreviewDots() {
@@ -1535,8 +1673,8 @@ export class Pitch3DEngine {
    * para que a bola saia aberta na direção inicial do arco e CURVE para o ponto final!
    */
   computeTrajectory(metrics) {
-    const attrs = (POSITIONS[this.playerConfig?.position]?.attrs) || POSITIONS.CA.attrs;
-    const curveStat = 0.8 + (attrs.curve - 40) * 0.016; // 0.8 to 1.25
+    const attrs = this.getActiveAttrs();
+    const curveStat = 0.8 + (attrs.curve - 40) * 0.016; // 0.8 to 1.25+
     const finishStat = 0.94 + (attrs.finish - 40) * 0.004;
 
     if (this.currentPlay?.type === 'pass') {
@@ -1569,43 +1707,30 @@ export class Pitch3DEngine {
       };
     }
 
-    // SHOTS / FREE KICKS / PENALTIES
+    // SHOTS / DRIBBLE / FREE KICKS / PENALTIES
     const hitGoal = this.raycastScreenPoint(metrics.last.x, metrics.last.y, this._goalPlane);
     let targetX = hitGoal ? clamp(hitGoal.x, -GOAL_WIDTH * 0.92, GOAL_WIDTH * 0.92) : 0;
     let targetY = hitGoal ? clamp(hitGoal.y, 0.25, GOAL_HEIGHT + 2.2) : 1.3;
 
-    // Subtle lift scaling if player aims low on canvas vs top corner
     if (!hitGoal) {
       targetY = 1.2 + metrics.power01 * 0.8;
     }
 
-    const dz = GOAL_Z - this.ballPos.z; // negative (~ -11 to -17.2m)
+    const dz = Math.min(-2.5, GOAL_Z - this.ballPos.z);
     const distZ = Math.abs(dz);
 
-    // Ball speed scaled directly by swipe velocity (NO high fixed base floor!)
-    // Slow swipe  -> ~10.8 m/s (39-52 km/h, ~1.3-1.6s flight!)
-    // Medium      -> ~15.5 m/s (60-76 km/h, ~0.88-1.1s flight!)
-    // Fast whip   -> ~22.5 m/s (88-112 km/h, ~0.62-0.76s flight!)
     const forwardSpeed = (10.6 + metrics.power01 * 12.2) * finishStat;
-    const flightT = clamp(distZ / forwardSpeed, 0.56, 1.95);
+    const flightT = clamp(distZ / forwardSpeed, 0.36, 1.95);
 
-    // Compensate linear air drag so ball crosses z = GOAL_Z at flightT
     const dragFactor = (AIR_DRAG * flightT) / Math.max(0.001, 1 - Math.exp(-AIR_DRAG * flightT));
 
-    // Real angular velocity omegaY (rad/s) for Magnus force a = magnusCoeff * (omega × v)
-    // Check cross product direction:
-    // v = (0, 0, -20). If omega = (0, +w, 0):
-    // omega × v = (wy*vz - wz*vy, wz*vx - wx*vz, wx*vy - wy*vx) = (w * (-20), 0, 0) = (-20w, 0, 0) = LEFT!
-    // So: positive bulge RIGHT on screen (+signedBow) -> +omegaY -> curves LEFT (-X) back into the corner!
     const maxOmegaY = 19.5 * curveStat;
     const omegaY = metrics.signedBow * maxOmegaY;
     const approxMagnusAx = -omegaY * this.magnusCoeff * forwardSpeed;
 
-    // Initial vx opens AWAY from target by exactly the amount Magnus will bend it back!
     const vx = ((targetX - this.ballPos.x) / flightT) * dragFactor - 0.51 * approxMagnusAx * flightT;
     const vz = (dz / flightT) * dragFactor;
 
-    // Topspin ("dip" / folha seca) helps fast shots drop into top corner!
     const topspinX = metrics.power01 > 0.55 ? (metrics.power01 - 0.45) * 6.5 : 0.6;
     const vy = ((targetY - this.ballPos.y) * (1 + 0.35 * AIR_DRAG * flightT) + 0.5 * (GRAVITY + topspinX * 0.22) * flightT * flightT) / flightT;
 
@@ -1613,7 +1738,7 @@ export class Pitch3DEngine {
     return {
       vel: new THREE.Vector3(vx, clamp(vy, 1.4, 12.2), vz),
       omega: new THREE.Vector3(topspinX, omegaY, -omegaY * 0.25),
-      speedKmh: Math.round(totalSpeedMs * 3.6 * 1.18), // realistic km/h readout
+      speedKmh: Math.round(totalSpeedMs * 3.6 * 1.18),
       curvePct: Math.round(metrics.normCurveMag * 100),
       powerPct: Math.round(metrics.power01 * 100),
       flightTimeEst: flightT
@@ -1625,7 +1750,6 @@ export class Pitch3DEngine {
    * com arrasto aerodinâmico, força Magnus (omega × vel) e gravidade.
    */
   stepBallState(pos, vel, omega, dt) {
-    // Magnus acceleration: a_m = C_m * (omega × vel)
     const mx = omega.y * vel.z - omega.z * vel.y;
     const my = omega.z * vel.x - omega.x * vel.z;
     const mz = omega.x * vel.y - omega.y * vel.x;
@@ -1635,7 +1759,6 @@ export class Pitch3DEngine {
     vel.z += (mz * this.magnusCoeff - vel.z * AIR_DRAG) * dt;
 
     pos.addScaledVector(vel, dt);
-    // Spin decays very slowly in flight
     omega.multiplyScalar(Math.max(0.92, 1 - dt * 0.14));
   }
 
@@ -1646,7 +1769,7 @@ export class Pitch3DEngine {
     const v = traj.vel.clone();
     const w = traj.omega.clone();
     const subDt = 0.02;
-    const dotEvery = 4; // every 0.08s
+    const dotEvery = 4;
 
     let dotIdx = 0;
     for (let step = 1; step <= 85 && dotIdx < this.previewDots.length; step += 1) {
@@ -1672,7 +1795,27 @@ export class Pitch3DEngine {
   }
 
   executeSwipe(points) {
-    if (!this.currentPlay || this.playState !== 'ready' || points.length < 2) return;
+    if (!this.currentPlay || points.length < 2) return;
+    if (this.playState !== 'ready' && this.playState !== 'carry') return;
+
+    const first = points[0];
+    const last = points[points.length - 1];
+    const rawDx = last.x - first.x;
+    const rawDy = last.y - first.y;
+
+    // Quick predominantly lateral swipe while carrying triggers skill dribble cut!
+    if (
+      this.playState === 'carry' &&
+      Math.abs(rawDx) > 34 &&
+      Math.abs(rawDx) > Math.abs(rawDy) * 1.4 &&
+      rawDy > -45
+    ) {
+      this.hidePreviewDots();
+      this.audio?.unlock();
+      this.triggerSkillDribble(Math.sign(rawDx));
+      return;
+    }
+
     const metrics = this.computeSwipeMetrics(points);
     if (metrics.arcLength < 26) return;
 
@@ -1689,9 +1832,12 @@ export class Pitch3DEngine {
     this.ballOmega.copy(traj.omega);
     this.ballCurved = traj.curvePct;
     this.playState = 'flight';
+    this.carryInput = { x: 0, y: 0 };
+    if (this.presserRing) this.presserRing.visible = false;
     this.kickAnimTimer = 0.001;
     this.playClock = 0;
     this.clearBallTrail();
+    this.callbacks.onPlayStateChange?.('flight');
 
     // Predict GK dive target using ACTUAL physics rollout (with human misread on high curve!)
     if (this.currentPlay.type !== 'pass') {
@@ -1710,7 +1856,6 @@ export class Pitch3DEngine {
           break;
         }
       }
-      // Big curl tricks the GK's initial read slightly!
       const curveTrick = (this.ballCurved / 100) * 1.15;
       const mistake = (Math.random() - 0.5) * ((this.currentPlay.type === 'penalty' ? 2.8 : 1.55) + curveTrick);
       const tgtX = clamp(predX + mistake, -GOAL_WIDTH * 0.48, GOAL_WIDTH * 0.48);
@@ -1720,10 +1865,9 @@ export class Pitch3DEngine {
         startX: this.goalkeeper.position.x,
         targetX: tgtX,
         targetY: predY,
-        // Slightly slower reaction against deceptive curling free kicks
         delay: (this.currentPlay.type === 'freekick' ? 0.16 : 0.12) + (this.ballCurved / 100) * 0.08,
         elapsed: 0,
-        duration: Math.max(0.45, arrivalT * 0.92),
+        duration: Math.max(0.36, arrivalT * 0.92),
         diveDirX: tgtX - this.goalkeeper.position.x,
         heightFactor: clamp((predY - 0.45) / 1.85, 0.05, 1.0),
         deflected: false
@@ -1744,7 +1888,7 @@ export class Pitch3DEngine {
     this.tackleRing.visible = false;
 
     const p = this.tackleWindow.progress;
-    const attrs = (POSITIONS[this.playerConfig?.position]?.attrs) || POSITIONS.ZAG.attrs;
+    const attrs = this.getActiveAttrs();
     const forgiving = (attrs.tackle - 40) * 0.003;
     const low = 0.52 - forgiving;
     const high = 0.96 + forgiving;
@@ -2014,19 +2158,27 @@ export class Pitch3DEngine {
         continue;
       }
 
-      // Physical 3D wall / defender block collision (free kick)
-      if (this.currentPlay.type === 'freekick') {
+      // Physical 3D wall / defender block collision (free kick & open play shots!)
+      if (this.currentPlay.type === 'freekick' || this.currentPlay.type === 'shot' || this.currentPlay.type === 'dribble') {
         for (const man of this.opponents) {
+          if (this.currentPlay.type !== 'freekick' && this.playClock < 0.08) continue;
           const hit = this.checkActorPhysicalContact(man, this.ballPos, false);
           if (hit) {
             const normal = this.ballPos.clone().sub(hit.point).normalize();
+            if (normal.lengthSq() < 1e-5) normal.set(0, 0.2, 1);
             this.ballVel.reflect(normal).multiplyScalar(0.45);
-            this.audio?.playKick(0.5);
+            this.audio?.playKick(0.52);
+            if (this.currentPlay.type !== 'freekick' && this.ballVel.z > 0 && this.reboundCount < 2) {
+              this.startReboundRace('block', 'TRAVADO! Bola viva na área!');
+              return;
+            }
             this.audio?.playCrowdGroan();
             this.resolvePlayOutcome({
               outcome: 'blocked',
-              title: 'NA BARREIRA!',
-              subtitle: 'Desenhe um arco mais aberto ou mais alto!',
+              title: this.currentPlay.type === 'freekick' ? 'NA BARREIRA!' : 'BLOQUEADO!',
+              subtitle: this.currentPlay.type === 'freekick'
+                ? 'Desenhe um arco mais aberto ou mais alto!'
+                : 'Drible o marcador para abrir o ângulo!',
               ratingDelta: -0.2,
               scoutDelta: -3,
               energyDelta: -6,
@@ -2042,28 +2194,66 @@ export class Pitch3DEngine {
         const hit = this.checkActorPhysicalContact(this.goalkeeper, this.ballPos, true);
         if (hit) {
           this.gkState.deflected = true;
+          const speed = this.ballVel.length();
+          const distCenter = Math.abs(this.ballPos.x - this.goalkeeper.position.x);
+          const isFirmCatch =
+            speed < 12.6 &&
+            this.ballCurved < 42 &&
+            (hit.part === 'peito' || distCenter < 0.34);
+
+          if (isFirmCatch) {
+            this.ballVel.set(0, 0, 0);
+            this.ballOmega.set(0, 0, 0);
+            this.audio?.playKick(0.55);
+            this.audio?.playCrowdGroan();
+            this.resolvePlayOutcome({
+              outcome: 'saved',
+              title: 'ENCAIXOU!',
+              subtitle: `Defesa firme no ${hit.part} sem dar rebote!`,
+              ratingDelta: 0.15,
+              scoutDelta: 3,
+              energyDelta: -6,
+              variant: 'miss'
+            });
+            return;
+          }
+
           const normal = this.ballPos.clone().sub(hit.point);
-          if (normal.lengthSq() < 1e-5) normal.set(0, 0.3, 1);
-          normal.normalize();
-          // Ensure deflection bounces forward/outward realistically
-          normal.z = Math.max(0.45, Math.abs(normal.z));
+          if (normal.lengthSq() < 1e-5) normal.set((Math.random() - 0.5) * 0.4, 0.25, 1);
           normal.normalize();
 
-          const speed = this.ballVel.length();
-          this.ballVel.copy(normal).multiplyScalar(Math.max(5.5, speed * 0.48));
-          this.ballOmega.multiplyScalar(0.3);
-          this.audio?.playKick(0.7);
-          this.audio?.playCrowdGroan();
-          this.crowdExcitement = 0.48;
-          this.resolvePlayOutcome({
-            outcome: 'saved',
-            title: 'DEFENDEU!',
-            subtitle: `Encostou com a ${hit.part}!`,
-            ratingDelta: 0.15,
-            scoutDelta: 3,
-            energyDelta: -6,
-            variant: 'miss'
-          });
+          const parryOutWide = Math.abs(this.ballPos.x) > 2.4 && Math.abs(normal.x) > 0.65;
+          if (parryOutWide || this.reboundCount >= 2) {
+            normal.z = 0.25;
+            normal.x = Math.sign(this.ballPos.x || 1) * 0.9;
+            normal.normalize();
+            this.ballVel.copy(normal).multiplyScalar(Math.max(5.5, speed * 0.48));
+            this.ballOmega.multiplyScalar(0.3);
+            this.audio?.playKick(0.7);
+            this.audio?.playCrowdGroan();
+            this.crowdExcitement = 0.55;
+            this.resolvePlayOutcome({
+              outcome: 'saved',
+              title: 'ESPALMOU!',
+              subtitle: `Goleiro mandou pra escanteio com a ${hit.part}!`,
+              ratingDelta: 0.2,
+              scoutDelta: 4,
+              energyDelta: -6,
+              variant: 'miss'
+            });
+            return;
+          }
+
+          // Rebound back into the penalty box! Ball stays ALIVE!
+          normal.z = Math.max(0.68, Math.abs(normal.z));
+          normal.x = clamp((this.hero.position.x - this.ballPos.x) * 0.08 + normal.x * 0.55, -0.58, 0.58);
+          normal.y = clamp(Math.max(0.18, normal.y * 0.5), 0.15, 0.45);
+          normal.normalize();
+          const reboundSpeed = clamp(speed * 0.44, 5.2, 8.6);
+          this.ballVel.copy(normal).multiplyScalar(reboundSpeed);
+          this.ballOmega.multiplyScalar(0.25);
+          this.audio?.playKick(0.72);
+          this.startReboundRace('gk', `REBOTE! Goleiro espalmou (${hit.part})!`);
           return;
         }
       }
@@ -2083,12 +2273,20 @@ export class Pitch3DEngine {
         this.postHitOnce = true;
         this.audio?.playPostClang();
         this.shakeAmount = 0.26;
-        if (Math.random() < 0.45) {
+        if (Math.random() < 0.38) {
           this.ballVel.x *= 0.8;
           this.ballVel.y *= 0.7;
         } else {
-          this.ballVel.z = Math.abs(this.ballVel.z) * 0.55;
-          this.ballVel.x += (Math.random() - 0.5) * 4;
+          this.ballVel.z = Math.max(4.6, Math.abs(this.ballVel.z) * 0.46);
+          this.ballVel.x = clamp(-Math.sign(this.ballPos.x || 1) * (1.8 + Math.random() * 2.2), -4.2, 4.2);
+          this.ballVel.y = Math.max(2.0, Math.abs(this.ballVel.y) * 0.45);
+          this.ballOmega.multiplyScalar(0.2);
+
+          if (this.reboundCount < 2) {
+            this.startReboundRace('post', 'NA TRAVE! Corre pro rebote!');
+            return;
+          }
+
           this.audio?.playCrowdGroan();
           this.resolvePlayOutcome({
             outcome: 'post',
@@ -2108,7 +2306,7 @@ export class Pitch3DEngine {
         if (insideWidth && this.ballPos.y < GOAL_HEIGHT) {
           this.goalTriggered = true;
           const isTopCorner = this.ballPos.y > 1.48 && Math.abs(this.ballPos.x) > 1.85;
-          const isGolaco = isTopCorner || this.ballCurved >= 35 || this.postHitOnce;
+          const isGolaco = isTopCorner || this.ballCurved >= 35 || this.postHitOnce || this.reboundCount > 0;
 
           this.netWave = {
             active: true,
@@ -2126,14 +2324,16 @@ export class Pitch3DEngine {
 
           this.resolvePlayOutcome({
             outcome: isGolaco ? 'golaco' : 'goal',
-            title: isGolaco ? 'GOLAÇO!' : 'GOOOOL!',
-            subtitle: this.postHitOnce
-              ? 'Na trave e lá dentro!'
-              : isTopCorner
-                ? 'Na gaveta! Goleiro nem achou!'
-                : this.ballCurved >= 35
-                  ? `Curva absurda (${this.ballCurved}% de efeito)!`
-                  : 'Belo chute no fundo da rede!',
+            title: this.reboundCount > 0 ? 'GOL NO REBOTE!' : isGolaco ? 'GOLAÇO!' : 'GOOOOL!',
+            subtitle: this.reboundCount > 0
+              ? 'Oportunismo puro! Conferiu na sobra!'
+              : this.postHitOnce
+                ? 'Na trave e lá dentro!'
+                : isTopCorner
+                  ? 'Na gaveta! Goleiro nem achou!'
+                  : this.ballCurved >= 35
+                    ? `Curva absurda (${this.ballCurved}% de efeito)!`
+                    : 'Belo chute no fundo da rede!',
             ratingDelta: isGolaco ? 1.2 : 0.85,
             scoutDelta: isGolaco ? 24 : 17,
             energyDelta: -7,
@@ -2185,6 +2385,354 @@ export class Pitch3DEngine {
     }
 
     this.updateBallTrail();
+  }
+
+  startReboundRace(source, labelText) {
+    this.reboundCount += 1;
+    this.playState = 'rebound';
+    this.reboundInfo = {
+      active: true,
+      source,
+      gkRecoverTimer: source === 'gk' ? 0.92 : 0.45,
+      label: labelText,
+      elapsed: 0
+    };
+    this.gkState.active = false;
+    this.gkState.deflected = false;
+    this.postHitOnce = false;
+    this.hidePreviewDots();
+    this.clearBallTrail();
+    if (this.reboundRing) {
+      this.reboundRing.visible = true;
+      this.reboundRing.position.set(this.ballPos.x, 0.045, this.ballPos.z);
+    }
+    this.crowdExcitement = 0.85;
+    this.audio?.setCrowdTension(0.92);
+    this.callbacks.onPlayStateChange?.('rebound');
+    this.callbacks.onPlayEvent?.({
+      type: 'reboundStart',
+      text: labelText
+    });
+  }
+
+  updateCarryState(dt) {
+    const attrs = this.getActiveAttrs();
+    const energyFactor = 0.86 + (this.matchEnergy / 100) * 0.14;
+    const heroSpeed = (4.6 + (attrs.physical - 40) * 0.025) * energyFactor;
+    const difficulty = this.currentPlay?.difficulty || 1.0;
+
+    if (this.carryGraceTimer > 0) this.carryGraceTimer -= dt;
+    if (this.dribbleCut.cooldown > 0) this.dribbleCut.cooldown -= dt;
+
+    // Move hero with carry joystick or skill dribble cut!
+    let moveX = this.carryInput.x;
+    let moveZ = -this.carryInput.y; // stick UP = ny > 0 -> move toward goal (-Z)!
+
+    if (this.dribbleCut.active) {
+      this.dribbleCut.timer -= dt;
+      this.hero.position.x = clamp(this.hero.position.x + this.dribbleCut.dirX * 6.4 * dt, -17.5, 17.5);
+      this.hero.position.z = clamp(this.hero.position.z - 2.4 * dt, GOAL_Z + 1.85, 3.2);
+      const targetYaw = Math.atan2(-this.dribbleCut.dirX, 0.5);
+      this.hero.rotation.y += (targetYaw - this.hero.rotation.y) * Math.min(1, dt * 10);
+      animatePlayerPose(this.hero, 'dribbleCut', this.time, this.dribbleCut.dirX);
+      if (this.dribbleCut.timer <= 0) {
+        this.dribbleCut.active = false;
+      }
+    } else if (Math.hypot(moveX, moveZ) > 0.08) {
+      const mag = Math.min(1, Math.hypot(moveX, moveZ));
+      const nx = moveX / Math.max(0.001, Math.hypot(moveX, moveZ));
+      const nz = moveZ / Math.max(0.001, Math.hypot(moveX, moveZ));
+      this.hero.position.x = clamp(this.hero.position.x + nx * heroSpeed * mag * dt, -17.5, 17.5);
+      this.hero.position.z = clamp(this.hero.position.z + nz * heroSpeed * mag * dt, GOAL_Z + 1.85, 3.2);
+      // Hero front faces -Z -> atan2(-nx, -nz) aligns face with velocity!
+      const yaw = Math.atan2(-nx, -nz);
+      let diff = yaw - this.hero.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.hero.rotation.y += diff * Math.min(1, dt * 10);
+      animatePlayerPose(this.hero, 'carry', this.time);
+    } else {
+      animatePlayerPose(this.hero, 'idle', this.time);
+    }
+
+    // Keep ball tightly dribbled in front of hero's preferred foot
+    const footSign = this.playerConfig?.foot === 'left' ? -0.18 : 0.18;
+    const fx = -Math.sin(this.hero.rotation.y);
+    const fz = -Math.cos(this.hero.rotation.y);
+    const rx = Math.cos(this.hero.rotation.y);
+    const rz = -Math.sin(this.hero.rotation.y);
+    const tap = (Math.hypot(moveX, moveZ) > 0.08 || this.dribbleCut.active) ? (0.82 + Math.abs(Math.sin(this.time * 12)) * 0.22) : 0.85;
+    const targetBallX = this.hero.position.x + fx * tap + rx * footSign;
+    const targetBallZ = this.hero.position.z + fz * tap + rz * footSign;
+    this.ballPos.x += (targetBallX - this.ballPos.x) * Math.min(1, dt * 14);
+    this.ballPos.z += (targetBallZ - this.ballPos.z) * Math.min(1, dt * 14);
+    this.ballPos.y = BALL_RADIUS;
+    if (Math.hypot(moveX, moveZ) > 0.08 || this.dribbleCut.active) {
+      this.ball.rotation.x += dt * 7.5;
+    }
+
+    // Slightly ease defender pressure while user is actively drawing a curved shot/pass
+    const pressScale = this.isDrawing ? 0.62 : 1.0;
+
+    // Update pressing opponents!
+    let closest = null;
+    let closestDist = Infinity;
+    for (const def of this.opponents) {
+      if ((def.userData.stunTimer || 0) > 0) {
+        def.userData.stunTimer -= dt;
+        animatePlayerPose(def, 'stumble', this.time);
+        continue;
+      }
+      const d = Math.hypot(this.ballPos.x - def.position.x, this.ballPos.z - def.position.z);
+      if (d < closestDist) {
+        closestDist = d;
+        closest = def;
+      }
+    }
+
+    for (const def of this.opponents) {
+      if ((def.userData.stunTimer || 0) > 0) continue;
+      let tx = this.ballPos.x;
+      let tz = this.ballPos.z;
+      let speed = 3.65 * difficulty * pressScale;
+
+      if (def !== closest && this.opponents.length > 1) {
+        // Cover defender guards the lane between ball and goal/pass target
+        if (this.currentPlay?.type === 'pass') {
+          tx = this.passTarget.x * 0.65 + this.ballPos.x * 0.35;
+          tz = Math.min(-6.5, this.passTarget.z * 0.5 + this.ballPos.z * 0.5);
+        } else {
+          tx = this.ballPos.x * 0.45 + (def.position.x >= 0 ? 1.4 : -1.4);
+          tz = Math.max(GOAL_Z + 3.8, (this.ballPos.z + GOAL_Z) * 0.52);
+        }
+        speed = 2.75 * difficulty * pressScale;
+      }
+
+      const dx = tx - def.position.x;
+      const dz = tz - def.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.25) {
+        def.position.x += (dx / dist) * speed * dt;
+        def.position.z += (dz / dist) * speed * dt;
+        // Face target (model front is -Z)
+        def.rotation.y = Math.atan2(-dx, -dz);
+        animatePlayerPose(def, 'run', this.time);
+      } else {
+        animatePlayerPose(def, 'idle', this.time);
+      }
+
+      // Steal ball if non-stunned defender reaches within 0.78m (unless hero is mid dribbleCut!)
+      const ballDist = Math.hypot(this.ballPos.x - def.position.x, this.ballPos.z - def.position.z);
+      if (this.carryGraceTimer <= 0 && !this.dribbleCut.active && ballDist < 0.78) {
+        this.audio?.playTackle();
+        this.audio?.playCrowdGroan();
+        this.spawnTurfBurst(this.ballPos.clone(), 16);
+        if (this.presserRing) this.presserRing.visible = false;
+        this.carryInput = { x: 0, y: 0 };
+        this.resolvePlayOutcome({
+          outcome: 'dispossessed',
+          title: 'DESARMADO!',
+          subtitle: 'A marcação fechou e roubou a bola!',
+          ratingDelta: -0.45,
+          scoutDelta: -7,
+          energyDelta: -7,
+          variant: 'foul'
+        });
+        return;
+      }
+    }
+
+    // Update pressure ring beneath closest defender
+    if (this.presserRing) {
+      if (closest) {
+        this.presserRing.visible = true;
+        this.presserRing.position.set(closest.position.x, 0.035, closest.position.z);
+        const ringColor = closestDist < 1.9 ? '#ef4444' : closestDist < 3.4 ? '#eab308' : '#22c55e';
+        this.presserRing.material.color.set(ringColor);
+        const pulse = closestDist < 2.2 ? 1 + Math.sin(this.time * 14) * 0.12 : 1;
+        this.presserRing.scale.setScalar(pulse);
+      } else {
+        this.presserRing.visible = false;
+      }
+    }
+
+    // Keep runner jogging ahead during pass play
+    if (this.currentPlay?.type === 'pass' && this.runner) {
+      this.runner.position.lerp(this.passTarget, dt * 0.65);
+      animatePlayerPose(this.runner, 'run', this.time);
+    }
+
+    // Follow camera smoothly behind ball carrier (except tactical high view for pass!)
+    if (this.currentPlay?.type !== 'pass') {
+      this.camPosGoal.set(
+        this.hero.position.x * 0.68,
+        2.85,
+        this.hero.position.z + 6.9
+      );
+      this.camLookGoal.set(
+        this.hero.position.x * 0.28,
+        0.82,
+        GOAL_Z + 0.5
+      );
+    }
+  }
+
+  updateReboundState(dt) {
+    this.reboundInfo.elapsed += dt;
+    if (this.reboundInfo.gkRecoverTimer > 0) {
+      this.reboundInfo.gkRecoverTimer -= dt;
+    }
+
+    // Integrate loose bouncing ball with gravity + turf friction
+    this.ballVel.y -= GRAVITY * dt;
+    this.ballPos.addScaledVector(this.ballVel, dt);
+    this.ball.rotation.x -= this.ballVel.z * dt * 2.2;
+    this.ball.rotation.z += this.ballVel.x * dt * 2.0;
+
+    if (this.ballPos.y < BALL_RADIUS) {
+      this.ballPos.y = BALL_RADIUS;
+      this.ballVel.y = Math.abs(this.ballVel.y) * 0.46;
+      this.ballVel.x *= 0.84;
+      this.ballVel.z *= 0.84;
+    } else {
+      this.ballVel.x *= Math.max(0.95, 1 - dt * 0.35);
+      this.ballVel.z *= Math.max(0.95, 1 - dt * 0.35);
+    }
+
+    if (this.reboundRing) {
+      this.reboundRing.visible = true;
+      this.reboundRing.position.set(this.ballPos.x, 0.045, this.ballPos.z);
+      this.reboundRing.scale.setScalar(1 + Math.sin(this.time * 16) * 0.16);
+    }
+
+    // Hero sprints automatically toward loose ball (+16% boost if player pushes joystick toward it!)
+    const attrs = this.getActiveAttrs();
+    const energyFactor = 0.86 + (this.matchEnergy / 100) * 0.14;
+    const hdx = this.ballPos.x - this.hero.position.x;
+    const hdz = this.ballPos.z - this.hero.position.z;
+    const hDist = Math.hypot(hdx, hdz);
+    let boost = 1.0;
+    if (Math.hypot(this.carryInput.x, this.carryInput.y) > 0.2 && hDist > 0.1) {
+      const dot = (this.carryInput.x * hdx - this.carryInput.y * hdz) / hDist;
+      if (dot > 0.25) boost = 1.16;
+    }
+    const heroSpeed = (5.05 + (attrs.physical - 40) * 0.025) * energyFactor * boost;
+    if (hDist > 0.2) {
+      this.hero.position.x += (hdx / hDist) * heroSpeed * dt;
+      this.hero.position.z += (hdz / hDist) * heroSpeed * dt;
+      this.hero.rotation.y = Math.atan2(-hdx, -hdz);
+      animatePlayerPose(this.hero, 'run', this.time);
+    }
+
+    // Defenders sprint to clear the rebound
+    const difficulty = this.currentPlay?.difficulty || 1.0;
+    for (const def of this.opponents) {
+      if ((def.userData.stunTimer || 0) > 0) {
+        def.userData.stunTimer -= dt;
+        animatePlayerPose(def, 'stumble', this.time);
+        continue;
+      }
+      const ddx = this.ballPos.x - def.position.x;
+      const ddz = this.ballPos.z - def.position.z;
+      const dDist = Math.hypot(ddx, ddz);
+      const defSpeed = 4.0 * difficulty;
+      if (dDist > 0.2) {
+        def.position.x += (ddx / dDist) * defSpeed * dt;
+        def.position.z += (ddz / dDist) * defSpeed * dt;
+        def.rotation.y = Math.atan2(-ddx, -ddz);
+        animatePlayerPose(def, 'run', this.time);
+      }
+      if (dDist < 0.92 && this.ballPos.y < 1.38 && this.reboundInfo.elapsed > 0.22) {
+        if (this.reboundRing) this.reboundRing.visible = false;
+        this.audio?.playKick(0.75);
+        this.audio?.playCrowdGroan();
+        this.resolvePlayOutcome({
+          outcome: this.reboundInfo.source === 'post' ? 'post' : 'saved',
+          title: 'AFASTA A ZAGA!',
+          subtitle: 'O defensor chegou antes no rebote!',
+          ratingDelta: 0.15,
+          scoutDelta: 4,
+          energyDelta: -7,
+          variant: 'miss'
+        });
+        return;
+      }
+    }
+
+    // Goalkeeper recovers and chases loose ball inside 6-yard box
+    if (this.goalkeeper && this.goalkeeper.visible) {
+      if (this.reboundInfo.gkRecoverTimer > 0) {
+        animatePlayerPose(this.goalkeeper, 'gkRecover', this.time);
+      } else {
+        const gdx = this.ballPos.x - this.goalkeeper.position.x;
+        const gdz = this.ballPos.z - this.goalkeeper.position.z;
+        const gDist = Math.hypot(gdx, gdz);
+        if (this.ballPos.z < GOAL_Z + 5.8 && gDist > 0.2) {
+          this.goalkeeper.position.x += (gdx / gDist) * 3.8 * dt;
+          this.goalkeeper.position.z += (gdz / gDist) * 3.2 * dt;
+          this.goalkeeper.rotation.y = Math.atan2(-gdx, -gdz);
+          animatePlayerPose(this.goalkeeper, 'run', this.time);
+        }
+        if (gDist < 0.88 && this.ballPos.y < 1.35) {
+          if (this.reboundRing) this.reboundRing.visible = false;
+          this.audio?.playKick(0.5);
+          this.audio?.playCrowdGroan();
+          this.resolvePlayOutcome({
+            outcome: 'saved',
+            title: 'ABAFOU!',
+            subtitle: 'O goleiro se recuperou e segurou no rebote!',
+            ratingDelta: 0.15,
+            scoutDelta: 4,
+            energyDelta: -7,
+            variant: 'miss'
+          });
+          return;
+        }
+      }
+    }
+
+    // Hero wins the rebound race!
+    if (hDist < 1.02 && this.ballPos.y < 1.45 && this.reboundInfo.elapsed > 0.2) {
+      if (this.reboundRing) this.reboundRing.visible = false;
+      this.reboundInfo.active = false;
+      this.playState = 'carry';
+      this.carryGraceTimer = 0.55;
+      this.slowMoTimer = 0.45;
+      this.timeScale = 0.55;
+      this.ballVel.set(0, 0, 0);
+      this.ballOmega.set(0, 0, 0);
+      this.audio?.playKick(0.35);
+      this.callbacks.onPlayStateChange?.('carry');
+      this.callbacks.onPlayEvent?.({
+        type: 'reboundWon',
+        text: 'SOBROU NO SEU PÉ! Finalize pro gol!'
+      });
+      return;
+    }
+
+    // Out of bounds safety check
+    if (this.ballPos.z < GOAL_Z - 0.5 || Math.abs(this.ballPos.x) > 19 || this.reboundInfo.elapsed > 3.6) {
+      if (this.reboundRing) this.reboundRing.visible = false;
+      this.audio?.playCrowdGroan();
+      this.resolvePlayOutcome({
+        outcome: this.reboundInfo.source === 'post' ? 'post' : 'saved',
+        title: 'BOLA PRA FORA',
+        subtitle: 'O rebote escapou pela linha de fundo!',
+        ratingDelta: 0.1,
+        scoutDelta: 2,
+        energyDelta: -6,
+        variant: 'miss'
+      });
+      return;
+    }
+
+    // Camera tracks rebound chase tightly
+    this.camPosGoal.set(
+      (this.hero.position.x + this.ballPos.x) * 0.42,
+      3.3,
+      Math.max(this.hero.position.z, this.ballPos.z) + 6.4
+    );
+    this.camLookGoal.set(this.ballPos.x * 0.65, 0.8, (this.ballPos.z + GOAL_Z) * 0.5);
   }
 
   updateTackleSequence(dt) {
@@ -2263,7 +2811,7 @@ export class Pitch3DEngine {
     const dt = rawDt * this.timeScale;
     this.time += dt;
 
-    // Hero biomechanics
+    // Hero biomechanics (carry & rebound manage their own running/cut poses!)
     if (this.hero) {
       if (this.mode === 'creator') {
         this.hero.rotation.y += (this.creatorYaw - this.hero.rotation.y) * Math.min(1, rawDt * 12);
@@ -2276,17 +2824,21 @@ export class Pitch3DEngine {
         if (this.kickAnimTimer >= 1.2) this.kickAnimTimer = 0;
       } else if (this.currentPlay?.type === 'tackle' && this.tackleWindow.triggered && this.playState === 'resolved') {
         animatePlayerPose(this.hero, 'tackle', this.time);
-      } else {
+      } else if (this.playState !== 'carry' && this.playState !== 'rebound') {
         animatePlayerPose(this.hero, 'idle', this.time);
       }
     }
 
     // GK ready pose when waiting
-    if (this.goalkeeper && this.goalkeeper.visible && !this.gkState.active) {
+    if (this.goalkeeper && this.goalkeeper.visible && !this.gkState.active && this.playState !== 'rebound') {
       animatePlayerPose(this.goalkeeper, 'readyGk', this.time);
     }
 
-    if (this.mode === 'play' && this.playState === 'flight') {
+    if (this.mode === 'play' && this.playState === 'carry') {
+      this.updateCarryState(dt);
+    } else if (this.mode === 'play' && this.playState === 'rebound') {
+      this.updateReboundState(dt);
+    } else if (this.mode === 'play' && this.playState === 'flight') {
       this.updateFlight(dt);
     } else if (this.mode === 'play' && this.currentPlay?.type === 'tackle') {
       this.updateTackleSequence(dt);
@@ -2303,7 +2855,6 @@ export class Pitch3DEngine {
       this.ballShadow.material.opacity = clamp(0.72 - h * 0.16, 0.1, 0.72);
     }
 
-    // Gently decay crowd excitement back down over time
     if (this.crowdExcitement > 0.28 && !this.goalTriggered) {
       this.crowdExcitement = Math.max(0.28, this.crowdExcitement - rawDt * 0.12);
     }
@@ -2336,7 +2887,6 @@ export class Pitch3DEngine {
         ? '#38bdf8'
         : '#eab308';
 
-    // Glow halo
     ctx.strokeStyle = 'rgba(255,255,255,0.22)';
     ctx.lineWidth = 14;
     ctx.beginPath();
@@ -2346,7 +2896,6 @@ export class Pitch3DEngine {
     }
     ctx.stroke();
 
-    // Crisp core swipe line
     ctx.strokeStyle = color;
     ctx.lineWidth = 5.5;
     ctx.stroke();
@@ -2357,7 +2906,6 @@ export class Pitch3DEngine {
     ctx.arc(last.x, last.y, 7, 0, Math.PI * 2);
     ctx.fill();
 
-    // Live speed/power & curve badge near finger while drawing!
     if (this.lastLiveMetrics && this.currentPlay?.type !== 'tackle') {
       const pPct = Math.round(this.lastLiveMetrics.power01 * 100);
       const cPct = Math.round(this.lastLiveMetrics.normCurveMag * 100);
@@ -2392,7 +2940,7 @@ export class Pitch3DEngine {
         this.lastDragX = e.clientX;
         return;
       }
-      if (this.mode === 'play' && this.playState === 'ready') {
+      if (this.mode === 'play' && (this.playState === 'ready' || this.playState === 'carry')) {
         this.isDrawing = true;
         this.swipePoints = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
         this.lastLiveMetrics = null;
@@ -2407,11 +2955,24 @@ export class Pitch3DEngine {
         this.creatorYaw += dx * 0.012;
         return;
       }
-      if (!this.isDrawing || this.mode !== 'play' || this.playState !== 'ready') return;
+      if (!this.isDrawing || this.mode !== 'play') return;
+      if (this.playState !== 'ready' && this.playState !== 'carry') return;
       this.swipePoints.push({ x: e.clientX, y: e.clientY, t: performance.now() });
-      if (this.swipePoints.length >= 3 && this.currentPlay?.type !== 'tackle') {
+      const first = this.swipePoints[0];
+      const dy = e.clientY - first.y;
+      const dx = e.clientX - first.x;
+      const isLateralDribble =
+        this.playState === 'carry' &&
+        Math.abs(dx) > 28 &&
+        Math.abs(dx) > Math.abs(dy) * 1.4 &&
+        dy > -45;
+
+      if (!isLateralDribble && this.swipePoints.length >= 3 && this.currentPlay?.type !== 'tackle') {
         this.lastLiveMetrics = this.computeSwipeMetrics(this.swipePoints);
         this.updatePreviewDots(this.lastLiveMetrics);
+      } else if (isLateralDribble) {
+        this.hidePreviewDots();
+        this.lastLiveMetrics = null;
       }
       this.drawGestureTrail();
     };

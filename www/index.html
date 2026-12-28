@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>GingaSwipe — Carreira de Futebol 3D</title>
+  <meta name="description" content="Comece na peneira, crie seu jogador em 3D, personalize seu uniforme e deslize na tela para marcar golaços, dar passes e desarmar no GingaSwipe." />
+  <meta name="theme-color" content="#0a1710" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GingaSwipe" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
+  <link rel="icon" type="image/png" href="./assets/icon-192.png" />
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <!-- Fullscreen 3D Canvas -->
+    <canvas id="pitch-canvas" aria-label="Campo 3D do GingaSwipe"></canvas>
+
+    <!-- 2D Swipe Trail & Timing Guide Overlay -->
+    <canvas id="gesture-canvas" aria-hidden="true"></canvas>
+
+    <!-- Ambient vignette for legible HUD over floodlit 3D pitch -->
+    <div id="pitch-vignette" aria-hidden="true"></div>
+
+    <!-- Global Top Right Controls (Audio + Quick Back) -->
+    <div id="global-controls">
+      <button id="btn-home-quick" class="icon-btn hidden" type="button" aria-label="Voltar ao início">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 18l-6-6 6-6"></path>
+        </svg>
+      </button>
+      <button id="btn-sound-toggle" class="icon-btn" type="button" aria-label="Ativar ou silenciar som" aria-pressed="true">
+        <svg id="icon-sound-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- SCREEN 1: TITLE -->
+    <section id="screen-title" class="screen active" aria-label="Tela inicial">
+      <div class="title-layout">
+        <header class="brand-lockup">
+          <img src="./assets/icon-192.png" alt="Logo GingaSwipe" class="brand-icon" />
+          <div class="brand-copy">
+            <h1 class="brand-name">GingaSwipe</h1>
+            <p class="brand-sub">Da várzea ao estrelato, um traço de cada vez.</p>
+          </div>
+        </header>
+
+        <div id="saved-career-summary" class="saved-strip hidden" aria-live="polite">
+          <div>
+            <span class="saved-label">Carreira salva</span>
+            <strong id="saved-career-name">—</strong>
+          </div>
+          <span id="saved-career-meta" class="saved-meta">—</span>
+        </div>
+
+        <nav class="title-actions" aria-label="Menu principal">
+          <button id="btn-start-career" class="btn btn-primary" type="button">
+            Iniciar Carreira (A Peneira)
+          </button>
+          <button id="btn-continue-career" class="btn btn-gold hidden" type="button">
+            Continuar Carreira
+          </button>
+          <button id="btn-free-training" class="btn btn-secondary" type="button">
+            Treino Livre 3D
+          </button>
+          <button id="btn-open-install" class="btn btn-ghost" type="button">
+            Instalar no iOS / Android &amp; Backup
+          </button>
+        </nav>
+
+        <footer class="title-foot">
+          <span>Etapa 1 · Peneira, Uniforme 3D &amp; Motor de Curva</span>
+        </footer>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: PLAYER CREATOR (Top 42% live 3D model, bottom 58% controls) -->
+    <section id="screen-creator" class="screen" aria-label="Criação do jogador">
+      <div id="creator-viewport" class="creator-viewport">
+        <div class="creator-viewport-top">
+          <h2 class="creator-title">Monte seu Atleta</h2>
+          <span id="creator-pos-badge" class="pos-badge">CA</span>
+        </div>
+        <p class="drag-hint">Arraste no gramado para girar 360°</p>
+      </div>
+
+      <div class="creator-sheet">
+        <div class="tab-bar" role="tablist" aria-label="Categorias de criação">
+          <button id="tab-profile" class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="panel-profile">
+            Perfil &amp; Posição
+          </button>
+          <button id="tab-appearance" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-appearance">
+            Aparência
+          </button>
+          <button id="tab-kit" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-kit">
+            Uniforme
+          </button>
+        </div>
+
+        <div class="creator-scroll">
+          <!-- Tab 1: Profile & Position -->
+          <div id="panel-profile" class="tab-panel active" role="tabpanel" aria-labelledby="tab-profile">
+            <div class="field-row">
+              <div class="field field-grow">
+                <label for="input-player-name">Nome ou Apelido</label>
+                <input id="input-player-name" type="text" maxlength="16" placeholder="Ex: Lukinhas" autocomplete="off" />
+              </div>
+              <div class="field field-num">
+                <label>Idade</label>
+                <div class="segmented" role="group" aria-label="Idade inicial">
+                  <button type="button" class="seg-btn active" data-age="15">15</button>
+                  <button type="button" class="seg-btn" data-age="16">16</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Perna Boa</label>
+              <div class="segmented" role="group" aria-label="Perna boa">
+                <button type="button" class="seg-btn active" data-foot="right">Destro</button>
+                <button type="button" class="seg-btn" data-foot="left">Canhoto</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Posição em Campo</label>
+              <div id="position-grid" class="pos-grid" role="group" aria-label="Posição de linha">
+                <button type="button" class="pos-btn active" data-pos="CA"><strong>CA</strong><span>Centroavante</span></button>
+                <button type="button" class="pos-btn" data-pos="PON"><strong>PON</strong><span>Ponta</span></button>
+                <button type="button" class="pos-btn" data-pos="MEI"><strong>MEI</strong><span>Meia Ofensivo</span></button>
+                <button type="button" class="pos-btn" data-pos="MC"><strong>MC</strong><span>Meio-Campo</span></button>
+                <button type="button" class="pos-btn" data-pos="VOL"><strong>VOL</strong><span>Volante</span></button>
+                <button type="button" class="pos-btn" data-pos="LAT"><strong>LAT</strong><span>Lateral</span></button>
+                <button type="button" class="pos-btn" data-pos="ZAG"><strong>ZAG</strong><span>Zagueiro</span></button>
+              </div>
+            </div>
+
+            <div class="attrs-strip" id="creator-attrs" aria-label="Atributos iniciais">
+              <!-- Rendered dynamically by main.js -->
+            </div>
+          </div>
+
+          <!-- Tab 2: Appearance -->
+          <div id="panel-appearance" class="tab-panel" role="tabpanel" aria-labelledby="tab-appearance">
+            <div class="field">
+              <label>Tom de Pele</label>
+              <div id="skin-swatches" class="swatch-row" role="group" aria-label="Tom de pele"></div>
+            </div>
+
+            <div class="field">
+              <label>Estilo de Cabelo</label>
+              <div id="hair-styles" class="chip-grid" role="group" aria-label="Estilo de cabelo">
+                <button type="button" class="chip-btn active" data-hair="short">Curto</button>
+                <button type="button" class="chip-btn" data-hair="fade">Disfarçado</button>
+                <button type="button" class="chip-btn" data-hair="afro">Black Power</button>
+                <button type="button" class="chip-btn" data-hair="mohawk">Moicano</button>
+                <button type="button" class="chip-btn" data-hair="braids">Tranças</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Cor do Cabelo</label>
+              <div id="hair-colors" class="swatch-row" role="group" aria-label="Cor do cabelo"></div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Uniform & Kit -->
+          <div id="panel-kit" class="tab-panel" role="tabpanel" aria-labelledby="tab-kit">
+            <div class="field">
+              <label>Estilo da Camisa</label>
+              <div class="segmented" role="group" aria-label="Camisa por dentro ou por fora do calção">
+                <button type="button" id="btn-shirt-untucked" class="seg-btn active" data-shirt="untucked">Por Fora</button>
+                <button type="button" id="btn-shirt-tucked" class="seg-btn" data-shirt="tucked">Por Dentro</button>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field field-grow">
+                <label>Manga</label>
+                <div class="segmented" role="group" aria-label="Comprimento da manga">
+                  <button type="button" class="seg-btn active" data-sleeve="short">Curta</button>
+                  <button type="button" class="seg-btn" data-sleeve="long">Longa</button>
+                </div>
+              </div>
+              <div class="field field-num">
+                <label for="input-jersey-number">Número</label>
+                <input id="input-jersey-number" type="number" min="1" max="99" value="10" inputmode="numeric" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Altura do Meião</label>
+              <div class="segmented" role="group" aria-label="Altura do meião">
+                <button type="button" class="seg-btn" data-sock="low">Baixo</button>
+                <button type="button" class="seg-btn active" data-sock="mid">Padrão</button>
+                <button type="button" class="seg-btn" data-sock="high">Alto</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Cor da Chuteira</label>
+              <div id="boot-swatches" class="swatch-row" role="group" aria-label="Cor da chuteira"></div>
+            </div>
+
+            <div class="field">
+              <label>Uniforme da Peneira</label>
+              <div id="kit-swatches" class="kit-grid" role="group" aria-label="Combinação de uniforme"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="creator-footer">
+          <button id="btn-creator-back" class="btn btn-secondary btn-compact" type="button">Voltar</button>
+          <button id="btn-go-peneira" class="btn btn-primary btn-grow" type="button">
+            Ir para a Peneira
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: MATCH (Briefing + Narration Feed) -->
+    <section id="screen-match" class="screen" aria-label="Partida da Peneira">
+      <!-- Compact Top Match HUD -->
+      <header class="match-hud">
+        <div class="hud-score-row">
+          <div class="scoreboard" aria-live="polite">
+            <span class="team-code">VAR</span>
+            <strong id="hud-score-home">0</strong>
+            <span class="score-sep">×</span>
+            <strong id="hud-score-away">0</strong>
+            <span class="team-code away">SEL</span>
+          </div>
+          <div id="hud-clock" class="match-clock">00'</div>
+          <div class="match-rating">
+            <span>Nota</span>
+            <strong id="hud-rating">6.5</strong>
+          </div>
+        </div>
+
+        <div class="hud-bars-row">
+          <div class="mini-meter">
+            <span>Energia</span>
+            <div class="meter-track"><div id="bar-energy" class="meter-fill energy" style="width: 100%"></div></div>
+          </div>
+          <div class="mini-meter">
+            <span>Olheiro</span>
+            <div class="meter-track"><div id="bar-scout" class="meter-fill scout" style="width: 22%"></div></div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Pre-Match Scout Briefing Panel -->
+      <div id="panel-briefing" class="overlay-card">
+        <div class="scout-header">
+          <div class="scout-avatar" aria-hidden="true">SV</div>
+          <div>
+            <p class="scout-role">Olheiro Regional · Sub-20</p>
+            <h3>Seu Valdir está na arquibancada</h3>
+          </div>
+        </div>
+        <p id="briefing-quote" class="scout-quote"></p>
+        <ul id="briefing-goals" class="goals-list"></ul>
+        <button id="btn-kickoff" class="btn btn-primary" type="button">Entrar em Campo</button>
+      </div>
+
+      <!-- Narration Feed (NSS style) -->
+      <div id="panel-narration" class="narration-dock hidden">
+        <div class="narration-meta">
+          <span id="narration-status" class="narration-status">Rolando a bola…</span>
+          <span id="narration-moment-count" class="tabular">Lance 0/6</span>
+        </div>
+        <div id="narration-log" class="narration-log" aria-live="polite"></div>
+        <div class="narration-actions">
+          <button id="btn-fast-moment" class="btn btn-primary" type="button">
+            Avançar para próximo lance
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- HUD 4: ACTIVE 3D PLAY -->
+    <div id="hud-play" class="hud-play hidden" aria-live="polite">
+      <div class="play-top">
+        <div class="play-badge-group">
+          <span id="play-type-badge" class="play-badge">CHUTE</span>
+          <span id="play-context-text" class="play-context">Peneira · 18'</span>
+        </div>
+        <p id="play-instruction" class="play-instruction">Deslize para o gol e faça a curva</p>
+      </div>
+
+      <div id="play-telemetry" class="play-telemetry hidden">
+        <span id="telemetry-power">Força 0 km/h</span>
+        <span id="telemetry-curve">Curva 0%</span>
+      </div>
+
+      <div id="training-toolbar" class="training-toolbar hidden">
+        <div class="training-modes" role="group" aria-label="Modo de treino">
+          <button type="button" class="mode-btn active" data-train="shot">Chute</button>
+          <button type="button" class="mode-btn" data-train="freekick">Falta</button>
+          <button type="button" class="mode-btn" data-train="pass">Passe</button>
+          <button type="button" class="mode-btn" data-train="tackle">Desarme</button>
+        </div>
+        <button id="btn-training-reset" class="btn btn-secondary btn-mini" type="button">Novo Lance</button>
+      </div>
+
+      <div id="play-banner" class="play-banner hidden" role="status">
+        <strong id="banner-title">GOLAÇO!</strong>
+        <span id="banner-sub">No ângulo com efeito</span>
+      </div>
+
+      <div id="play-retry-row" class="play-bottom-action hidden">
+        <button id="btn-play-continue" class="btn btn-primary" type="button">Continuar</button>
+      </div>
+    </div>
+
+    <!-- SCREEN 5: SCOUT VERDICT & SUB-20 OFFERS -->
+    <section id="screen-verdict" class="screen" aria-label="Veredito do Olheiro">
+      <div class="verdict-card">
+        <header class="verdict-header">
+          <div>
+            <p class="scout-role">Fim de Jogo · 90'</p>
+            <h2 id="verdict-headline">Relatório do Olheiro</h2>
+          </div>
+          <div class="verdict-rating-box">
+            <span>Nota</span>
+            <strong id="verdict-rating">7.5</strong>
+          </div>
+        </header>
+
+        <div id="verdict-stats" class="stats-row"></div>
+
+        <p id="verdict-quote" class="scout-quote compact"></p>
+
+        <ul id="verdict-goals" class="goals-list compact"></ul>
+
+        <div id="verdict-offers-section" class="offers-section">
+          <div class="offers-head">
+            <h3>Propostas para a Base Sub-20</h3>
+            <span>Toque para editar o nome</span>
+          </div>
+          <div id="offers-list" class="offers-list"></div>
+        </div>
+
+        <div class="verdict-actions">
+          <button id="btn-verdict-replay" class="btn btn-secondary" type="button">Jogar Peneira Novamente</button>
+          <button id="btn-verdict-training" class="btn btn-ghost" type="button">Ir ao Treino Livre 3D</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODAL: INSTALL IOS/ANDROID & BACKUP -->
+    <div id="modal-install" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-install-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="modal-install-title">Instalar no iOS / Android &amp; Backup</h3>
+          <button id="btn-close-install" class="icon-btn" type="button" aria-label="Fechar janela">×</button>
+        </div>
+
+        <div class="install-guides">
+          <div class="guide-item">
+            <strong>iPhone (iOS / Safari)</strong>
+            <p>Abra o link público do app no Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”.</p>
+          </div>
+          <div class="guide-item">
+            <strong>Android (Chrome / APK)</strong>
+            <p>No Chrome, toque no menu e escolha “Instalar app”. O repositório já inclui build nativo Capacitor para gerar APK e projeto Xcode.</p>
+          </div>
+        </div>
+
+        <div class="backup-box">
+          <label for="textarea-backup">Código de Backup da Carreira</label>
+          <textarea id="textarea-backup" rows="3" placeholder="Cole seu código aqui para importar ou toque em Exportar."></textarea>
+          <div class="backup-actions">
+            <button id="btn-export-backup" class="btn btn-secondary btn-compact" type="button">Exportar / Copiar</button>
+            <button id="btn-import-backup" class="btn btn-primary btn-compact" type="button">Importar Código</button>
+          </div>
+          <p id="backup-feedback" class="backup-feedback" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subtle Toast Notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Fallback if WebGL unavailable -->
+    <div id="webgl-error" class="webgl-error hidden">
+      <div class="overlay-card">
+        <h3>WebGL indisponível</h3>
+        <p>Este aparelho ou navegador não liberou aceleração 3D WebGL para exibir o gramado do GingaSwipe.</p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

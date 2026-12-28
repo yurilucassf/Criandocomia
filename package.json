@@ -1,0 +1,26 @@
+{
+  "name": "gingaswipe",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GingaSwipe — Carreira de futebol 3D mobile-first por deslize (PWA, iOS e Android via Capacitor)",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "serve": "node scripts/serve.mjs",
+    "cap:sync": "npx cap sync",
+    "android:add": "npx cap add android",
+    "android:sync": "npx cap sync android",
+    "ios:add": "npx cap add ios",
+    "ios:sync": "npx cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/haptics": "^6.0.2",
+    "@capacitor/ios": "^6.2.0",
+    "@capacitor/status-bar": "^6.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
+}

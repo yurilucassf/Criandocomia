@@ -1,0 +1,27 @@
+{
+  "appId": "com.gingaswipe.app",
+  "appName": "GingaSwipe",
+  "webDir": "www",
+  "backgroundColor": "#0a1710",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  },
+  "ios": {
+    "contentInset": "always",
+    "preferredContentMode": "mobile",
+    "backgroundColor": "#0a1710"
+  },
+  "android": {
+    "backgroundColor": "#0a1710",
+    "allowMixedContent": false,
+    "captureInput": true
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#0a1710",
+      "overlaysWebView": true
+    }
+  }
+}

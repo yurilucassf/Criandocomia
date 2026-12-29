@@ -1629,7 +1629,9 @@ textarea:focus {
 
 .energy-bar-card .meter-track,
 .train-row .meter-track,
-.trust-meters .meter-track {
+.trust-meters .meter-track,
+.selecao-card .meter-track,
+.contract-card .meter-track {
   flex: none;
   width: 100%;
   height: 8px;
@@ -1712,11 +1714,35 @@ textarea:focus {
   color: var(--emerald);
 }
 
+.career-wallet-pill {
+  margin-top: 2px;
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: hsla(44, 92%, 55%, 0.16);
+  border: 1px solid hsla(44, 92%, 55%, 0.35);
+}
+
+.career-wallet-pill strong {
+  font-size: 10.5px;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
 .career-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 4px 8px 0;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px;
+  padding: 4px 4px 0;
   border-bottom: 1px solid var(--surface-line);
+}
+
+.career-tabs .tab-btn {
+  font-size: 11px;
+  padding: 8px 2px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .career-scroll {
@@ -1976,9 +2002,317 @@ textarea:focus {
   font-variant-numeric: tabular-nums;
 }
 
+/* === Etapa 3: Mercado, Contratos, Seleção, Troféus, Loja & Idolatria === */
+.meter-fill.gold {
+  background: linear-gradient(90deg, #eab308, #facc15);
+}
+
+.selecao-banner-card {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, hsla(48, 96%, 48%, 0.22), hsla(145, 70%, 30%, 0.28));
+  border: 1px solid hsla(48, 96%, 55%, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.selecao-banner-card strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--chalk);
+}
+
+.selecao-badge {
+  background: #facc15;
+  color: #14532d;
+}
+
+.contract-card,
+.market-card,
+.selecao-card,
+.trophy-card,
+.shop-section {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-elevated);
+  border: 1px solid var(--surface-line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.contract-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.contract-meta-cell {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: hsla(148, 28%, 8%, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.contract-meta-cell span {
+  font-size: 10px;
+  color: var(--chalk-dim);
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.contract-meta-cell strong {
+  font-size: 13px;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.negotiate-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.negotiate-grid .chip-btn {
+  padding: 8px 4px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.market-offer-row {
+  padding: 10px;
+  border-radius: 12px;
+  background: hsla(148, 28%, 8%, 0.72);
+  border: 1px solid var(--surface-line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.market-offer-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.market-offer-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.market-offer-meta {
+  font-size: 11px;
+  color: var(--chalk-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.market-offer-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: hsla(212, 92%, 62%, 0.2);
+  color: #93c5fd;
+}
+
+.market-offer-badge.europe {
+  background: hsla(44, 92%, 55%, 0.2);
+  color: var(--gold);
+}
+
+.market-offer-badge.loan {
+  background: hsla(145, 68%, 45%, 0.2);
+  color: var(--emerald);
+}
+
+.trophy-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.trophy-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: hsla(148, 28%, 8%, 0.72);
+  border: 1px solid var(--surface-line);
+  color: var(--chalk);
+}
+
+.trophy-pill.ballon {
+  background: hsla(44, 92%, 55%, 0.22);
+  border-color: hsla(44, 92%, 55%, 0.55);
+  color: var(--gold);
+}
+
+.trophy-pill.world {
+  background: hsla(145, 68%, 45%, 0.22);
+  border-color: hsla(44, 92%, 55%, 0.55);
+  color: #fde047;
+}
+
+.shop-wallet-bar {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, hsla(148, 30%, 10%, 0.9), hsla(44, 65%, 18%, 0.45));
+  border: 1px solid hsla(44, 92%, 55%, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.shop-wallet-bar span {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--chalk-dim);
+}
+
+.shop-wallet-bar strong {
+  font-size: 16px;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-sponsor-active {
+  text-align: right;
+}
+
+.shop-sponsor-active strong {
+  font-size: 13px;
+  color: var(--emerald);
+}
+
+.shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sponsor-row,
+.boot-row {
+  padding: 10px;
+  border-radius: 12px;
+  background: hsla(148, 28%, 8%, 0.72);
+  border: 1px solid var(--surface-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sponsor-row.active,
+.boot-row.active {
+  border-color: var(--gold);
+  background: hsla(44, 92%, 55%, 0.08);
+}
+
+.sponsor-info,
+.boot-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sponsor-info strong,
+.boot-info strong {
+  font-size: 13px;
+  color: var(--chalk);
+}
+
+.sponsor-info span,
+.boot-info span {
+  font-size: 11px;
+  color: var(--chalk-muted);
+  line-height: 1.3;
+}
+
+.boot-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 2px solid hsla(45, 30%, 96%, 0.35);
+  flex-shrink: 0;
+}
+
+.boot-bonus-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.boot-bonus-tag {
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  background: hsla(145, 68%, 45%, 0.18);
+  color: var(--emerald);
+}
+
+.idolatry-pill {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: hsla(44, 92%, 55%, 0.12);
+  border: 1px solid hsla(44, 92%, 55%, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.idolatry-pill strong {
+  color: var(--gold);
+}
+
+.idolatry-pill small {
+  color: var(--emerald);
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.shop-action-col {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.shop-price-tag {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 390px) {
   .career-header {
-    padding: 54px 14px 10px;
+    padding: 54px 12px 10px;
+  }
+  .career-tabs .tab-btn {
+    font-size: 10.5px;
+    padding: 8px 1px;
   }
   .carry-stick {
     width: 84px;

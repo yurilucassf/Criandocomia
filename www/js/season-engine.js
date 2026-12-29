@@ -7,6 +7,16 @@
  */
 
 import { POSITIONS } from './peneira-career.js';
+import {
+  EUROPEAN_DIVISIONS,
+  getEffectiveAttrs,
+  ensureEtapa3Fields,
+  calculateMatchPayout,
+  generateMarketOffers,
+  acceptMarketOffer,
+  updateSelecaoAndAwards,
+  formatMoneyBRL
+} from './career-etapa3.js';
 
 export const DAYS_OF_WEEK = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 
@@ -20,7 +30,7 @@ export const ATTR_META = {
   physical: { key: 'physical', code: 'FIS', label: 'Condução / Físico', trainType: 'dribble' }
 };
 
-export const DIVISION_ORDER = ['sub20', 'serieC', 'serieB', 'serieA'];
+export const DIVISION_ORDER = ['sub20', 'serieC', 'serieB', 'serieA', 'europaLiga', 'championsElite'];
 
 export const DIVISIONS = {
   sub20: {
@@ -79,7 +89,7 @@ export const DIVISIONS = {
     name: 'Brasileirão Série A',
     shortName: 'Série A',
     difficulty: 1.22,
-    next: null,
+    next: 'europaLiga',
     clubs: [
       { id: 'rubro-rj', code: 'RUB', name: 'Rubro-Negro RJ', strength: 86 },
       { id: 'alvinegro-sp', code: 'ALV', name: 'Alvinegro SP', strength: 83 },
@@ -90,7 +100,8 @@ export const DIVISIONS = {
       { id: 'cruzmaltino-rj', code: 'CRZ', name: 'Cruzmaltino RJ', strength: 79 },
       { id: 'esquadrao-ba', code: 'BAH', name: 'Esquadrão BA', strength: 80 }
     ]
-  }
+  },
+  ...EUROPEAN_DIVISIONS
 };
 
 export function makeCodeFromName(name) {
@@ -98,8 +109,9 @@ export function makeCodeFromName(name) {
   return (clean.slice(0, 3) || 'CLB').padEnd(3, 'X');
 }
 
-export function calcOvr(attrs, positionCode) {
-  const a = attrs || POSITIONS.CA.attrs;
+export function calcOvr(attrs, positionCode, equippedBootId = null) {
+  const base = attrs || POSITIONS.CA.attrs;
+  const a = equippedBootId ? getEffectiveAttrs(base, equippedBootId) : base;
   if (positionCode === 'CA' || positionCode === 'PON') {
     return Math.round(a.finish * 0.32 + a.curve * 0.2 + a.pass * 0.16 + a.physical * 0.24 + a.tackle * 0.08);
   }
@@ -107,6 +119,11 @@ export function calcOvr(attrs, positionCode) {
     return Math.round(a.pass * 0.3 + a.curve * 0.22 + a.finish * 0.18 + a.physical * 0.16 + a.tackle * 0.14);
   }
   return Math.round(a.tackle * 0.34 + a.physical * 0.24 + a.pass * 0.2 + a.curve * 0.12 + a.finish * 0.1);
+}
+
+export function getEffectiveCareerOvr(career) {
+  if (!career) return 55;
+  return calcOvr(career.attrs, career.player?.position, career.equippedBootId);
 }
 
 /**
@@ -138,7 +155,7 @@ export function generateDoubleRoundRobin(clubIds) {
   return [...firstLeg, ...secondLeg];
 }
 
-function buildNewSeason(divisionId, playerClub, year) {
+export function buildNewSeason(divisionId, playerClub, year) {
   const div = DIVISIONS[divisionId] || DIVISIONS.sub20;
   const clubs = div.clubs.map((c) => ({ ...c }));
 
@@ -242,7 +259,8 @@ export function ensureCareerInitialized(career) {
       goals: career.peneiraStats?.goals || 0,
       assists: career.peneiraStats?.assists || 0,
       tackles: career.peneiraStats?.tackles || 0,
-      titles: 0
+      titles: 0,
+      ballonDor: 0
     };
   }
   if (!career.season) {
@@ -254,7 +272,7 @@ export function ensureCareerInitialized(career) {
   if (!career.lastCoachReply) {
     career.lastCoachReply = '“Bem-vindo ao CT! Cuida da energia durante a semana, treina firme e ganha sua vaga no time titular.”';
   }
-  career.player.attrs = career.attrs;
+  ensureEtapa3Fields(career);
   career.stage = career.season.divisionId === 'sub20' ? 'base-sub20' : `pro-${career.season.divisionId}`;
   return career;
 }
@@ -383,7 +401,7 @@ export function trainAttribute(career, attrKey, bonusMultiplier = 1) {
 
   career.coachTrust = Math.min(100, career.coachTrust + (bonusMultiplier > 1 ? 3 : 2));
   career.squadMorale = Math.min(100, career.squadMorale + 1);
-  career.player.attrs = career.attrs;
+  career.player.attrs = getEffectiveAttrs(career.attrs, career.equippedBootId);
 
   const meta = ATTR_META[attrKey];
   return {
@@ -675,6 +693,39 @@ export function recordMatchAndAdvance(career, summary) {
   career.calendar.dayIndex = 0;
   career.coachTalkedThisWeek = false;
 
+  // Etapa 3: financial payout (salary + bonuses + sponsor * idolatry image multiplier)
+  const payout = calculateMatchPayout(career, summary, won);
+  career.wallet = (career.wallet || 0) + payout.total;
+  if (payout.sponsorPay > 0) {
+    notes.push(`Pagamento: +${formatMoneyBRL(payout.total)} (Clube ${formatMoneyBRL(payout.clubPay)} + Patrocínio ${formatMoneyBRL(payout.sponsorPay)}).`);
+  } else {
+    notes.push(`Pagamento: +${formatMoneyBRL(payout.total)} (salário e bônus do clube).`);
+  }
+  if (career.contract && career.contract.cooldownWeeks > 0) {
+    career.contract.cooldownWeeks = Math.max(0, career.contract.cooldownWeeks - 1);
+  }
+
+  // Etapa 3: Seleção call-up score, trophies & Bola de Ouro Superstar
+  const avgSeasonRating = s.stats.ratings.length
+    ? s.stats.ratings.reduce((acc, r) => acc + r, 0) / s.stats.ratings.length
+    : summary.rating;
+  const awardNotes = updateSelecaoAndAwards(
+    career,
+    getEffectiveCareerOvr(career),
+    summary,
+    becameChampion,
+    avgSeasonRating
+  );
+  notes.push(...awardNotes);
+
+  // Refresh market offers mid-season (round 7) and end of season
+  if (s.phase === 'complete' || (s.phase === 'league' && s.round === 7)) {
+    generateMarketOffers(career, getEffectiveCareerOvr(career), 'all', DIVISIONS);
+    if (s.phase === 'complete') {
+      notes.push('Janela de transferências aberta na aba Mercado!');
+    }
+  }
+
   // Natural rest overnight after matchday
   career.energy = Math.min(100, career.energy + 18);
 
@@ -684,6 +735,7 @@ export function recordMatchAndAdvance(career, summary) {
     becameChampion,
     promotedTo,
     trustDelta,
+    payout,
     notes,
     headline: becameChampion
       ? 'É CAMPEÃO!'
@@ -695,12 +747,31 @@ export function recordMatchAndAdvance(career, summary) {
   };
 }
 
+function findDivisionForTier(tierLabel, fallbackId) {
+  const match = Object.values(DIVISIONS).find(
+    (d) => d.shortName === tierLabel || d.name === tierLabel
+  );
+  return match ? match.id : fallbackId;
+}
+
 export function startNextSeason(career) {
   const curDiv = DIVISIONS[career.season.divisionId] || DIVISIONS.sub20;
   const rank = getSortedStandings(career.season).findIndex((c) => c.id === career.season.playerClubId);
   const wonFinal = career.season.phase === 'complete' && career.season.knockout?.finalPair && career.season.lastResult && career.season.lastResult.scoreHome >= career.season.lastResult.scoreAway;
   const shouldPromote = Boolean(curDiv.next && (wonFinal || rank <= 1));
-  const nextDivId = shouldPromote ? curDiv.next : curDiv.id;
+  let nextDivId = shouldPromote ? curDiv.next : curDiv.id;
+
+  // Handle loan return to parent club at end of season
+  if (career.contract?.isLoan && career.contract.parentClub) {
+    const parent = career.contract.parentClub;
+    career.club = { ...parent };
+    career.contract.isLoan = false;
+    career.contract.parentClub = null;
+    career.contract.seasonsLeft = Math.max(1, career.contract.seasonsLeft || 1);
+    nextDivId = findDivisionForTier(parent.tier, nextDivId);
+  } else if (career.contract) {
+    career.contract.seasonsLeft = Math.max(1, (career.contract.seasonsLeft || 1) - 1);
+  }
 
   career.calendar.year += 1;
   career.calendar.week = 1;
@@ -711,6 +782,50 @@ export function startNextSeason(career) {
   career.season = buildNewSeason(nextDivId, career.club, career.calendar.year);
   career.stage = nextDivId === 'sub20' ? 'base-sub20' : `pro-${nextDivId}`;
   return career.season;
+}
+
+export function requestMarketOffers(career, preferredKind = 'all') {
+  return generateMarketOffers(career, getEffectiveCareerOvr(career), preferredKind, DIVISIONS);
+}
+
+export function acceptCareerOffer(career, offerId, customName) {
+  const res = acceptMarketOffer(career, offerId, customName, buildNewSeason);
+  if (res.ok) {
+    career.objectives = createInitialObjectives(career.player.position);
+  }
+  return res;
+}
+
+export function buildSelecaoMatchSequence(career, opponent) {
+  const oppStrength = opponent?.strength || 86;
+  const difficulty = Math.max(1.24, Math.min(1.36, 1.2 + (oppStrength - 82) * 0.018));
+  const pos = career.player.position;
+  const isDef = pos === 'ZAG' || pos === 'LAT' || pos === 'VOL';
+
+  const templates = isDef
+    ? [
+        { type: 'tackle', label: 'Duelo pela Seleção', intro: 'Contra-ataque perigoso! Trava o camisa 9 rival!' },
+        { type: 'pass', label: 'Lançamento da Zaga', intro: 'Ponta da Seleção disparou livre na diagonal!' },
+        { type: 'dribble', label: 'Saída de Bola com Classe', intro: 'Quebra a primeira linha e chega no ataque!' },
+        { type: 'tackle', label: 'Corte Salvando o Brasil', intro: 'Último homem antes da área!' },
+        { type: 'freekick', label: 'Falta da Amarelinha', intro: 'Você subiu para bater com categoria!' },
+        { type: 'shot', label: 'Sobra na Grande Área', intro: 'Bate forte para fazer o país vibrar!' }
+      ]
+    : [
+        { type: 'dribble', label: 'Ginga Brasileira', intro: 'Marcação dupla fechando — passa por cima e finaliza!' },
+        { type: 'shot', label: 'Finalização com a Amarelinha', intro: 'Bola limpa na entrada da área adversária!' },
+        { type: 'pass', label: 'Assistência de Craque', intro: 'Companheiro da Seleção infiltrou entre os zagueiros!' },
+        { type: 'freekick', label: 'Falta na Meia-Lua', intro: 'O estádio inteiro canta o hino — capricha na curva!' },
+        { type: 'shot', label: 'Chance Decisiva', intro: 'Defesa aberta! Bate no canto!' },
+        { type: 'penalty', label: 'Pênalti pelo Brasil', intro: 'Coração na mão — só você e o goleiro!' }
+      ];
+
+  const minutes = [14, 29, 44, 58, 74, 87];
+  return templates.map((tpl, idx) => ({
+    ...tpl,
+    minute: minutes[idx],
+    difficulty
+  }));
 }
 
 export function renameClubInDivision(career, clubId, newName) {

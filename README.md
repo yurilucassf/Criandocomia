@@ -4,14 +4,29 @@ Jogo de carreira de futebol **3D mobile-first** em português, jogado por desliz
 
 ## Etapa 1 (Implementada)
 - **Criação do Jogador em 3D ao vivo (girável 360°):** nome/apelido, perna boa (Destro/Canhoto), idade (15/16) e qualquer posição de linha (`CA`, `PON`, `MEI`, `MC`, `VOL`, `LAT`, `ZAG`).
-- **Customização de Uniforme refletida no modelo 3D:** **camisa por dentro ou por fora do calção**, manga curta ou longa, altura do meião, cor da chuteira, número nas costas/calção e tom de pele/cabelo.
-- **Motor 3D Three.js local (`www/vendor/three.module.min.js`):** gramado com faixas de corte e sombras suaves (`PCFSoftShadowMap`), refletores noturnos, rede com deformação física elástica, câmera dinâmica adaptativa e câmera lenta em golaços.
+- **Customização de Uniforme refletida no modelo 3D:** **camisa por dentro ou por fora do calção**, manga curta ou longa, altura do meião, cor da chuteira, número nas costas/calção e tom de pele/cabelo (incluindo estilos vibrantes Superstar).
+- **Motor 3D Three.js local (`www/vendor/three.module.min.js`):** estádio diurno ensolarado com gramado em faixas de corte e sombras suaves (`PCFSoftShadowMap`), câmera broadcast alta, trilha 3D curva com estrela dourada no alvo, rede com deformação física elástica e câmera lenta em golaços.
 - **Controles por deslize (Pointer Events):**
   - Chutes, faltas e passes com curva real (efeito Magnus) e prévia da trajetória no campo.
+  - Condução/drible por deslize no estilo *Star Soccer / Soccer Superstar* com corrida animada contínua, marcador ativo e rebote vivo da trave/espalma do goleiro.
   - Desarmes 1x1 com janela de tempo no gramado e carrinho animado.
 - **Áudio procedural (Web Audio API):** murmúrio dinâmico de torcida, batida na bola, rede, trave, apito, carrinho e explosão do gol.
 - **A Peneira com o Olheiro (Seu Valdir):** briefing com metas específicas para sua posição, narração minuto a minuto e propostas para a Base Sub-20 com salvamento local e código de backup.
-- **Treino Livre 3D:** modos rápidos de Chute, Passe e Desarme.
+- **Treino Livre 3D:** modos rápidos de Chute, Falta, Passe, Drible e Desarme.
+
+## Etapa 2 (Implementada)
+- **Central da Carreira com temporadas completas:** `Sub-20` → `Série C` → `Série B` → `Série A` (8 clubes, 14 rodadas em turno e returno + mata-mata G4).
+- **Calendário semanal e fôlego natural:** recuperação descansando dias entre treinos e jogos (sem compra de energia).
+- **Evolução de Atributos:** treinos simulados (1 dia) ou **Campo 3D (2× XP)**.
+- **Técnico (Prof. Marcos):** confiança, titularidade, moral do elenco, conversas semanais, metas e nomes de clubes editáveis na tabela.
+
+## Etapa 3 (Implementada)
+- **Contratos & Diretor Rodrigo:** salários semanais, bônus por gol/vitória, negociação (`Renovar +15%`, `Pedir +35%`, `Estrela +60%`) e luvas — 100% com dinheiro ganho jogando.
+- **Mercado & Europa:** pedidos de empréstimo (com vaga de titular garantida e retorno ao clube-mãe) e transferências definitivas para `Liga Europa Elite` e `Superliga Europeia` (Champions), com uniformes 3D por clube e nomes editáveis.
+- **Idolatria da Torcida:** níveis (`Desconhecido` → `Lenda Eterna`) com multiplicador de imagem nos patrocínios e faixa dinâmica 3D na arquibancada atrás do gol.
+- **Patrocinadores & Loja de Chuteiras 3D:** 4 faixas de patrocínio e 6 chuteiras com cor 3D real e bônus efetivos de atributo/OVR.
+- **Seleção Brasileira & Prêmios:** barra de convocação, **Copa das Nações** em mata-mata (Quartas → Semifinal → Final com uniforme Amarelinho contra seleções rivais), **Galeria de Troféus** e **Bola de Ouro Superstar**.
+
 
 ## Executar Localmente
 ```bash

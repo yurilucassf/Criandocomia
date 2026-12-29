@@ -15,7 +15,7 @@ import {
   ATTR_KEYS,
   ATTR_META,
   DIVISIONS,
-  calcOvr,
+  getEffectiveCareerOvr,
   ensureCareerInitialized,
   getSortedStandings,
   getSquadStatus,
@@ -27,8 +27,27 @@ import {
   buildMatchSequenceForCareer,
   recordMatchAndAdvance,
   startNextSeason,
+  requestMarketOffers,
+  acceptCareerOffer,
+  buildSelecaoMatchSequence,
   renameClubInDivision
 } from './season-engine.js';
+import {
+  BOOTS_CATALOG,
+  SPONSORS_CATALOG,
+  SELECAO_KIT,
+  formatMoneyBRL,
+  getBootById,
+  getSponsorById,
+  getClubKit,
+  getEffectiveAttrs,
+  getIdolatryTier,
+  buyOrEquipBoot,
+  signSponsor,
+  negotiateContract,
+  getNextSelecaoFixture,
+  recordSelecaoMatch
+} from './career-etapa3.js';
 import { saveCareer, loadCareer, exportBackupCode, importBackupCode } from './storage.js';
 import { configureNativeShell, hapticImpact, hapticGoal } from './native-bridge.js';
 
@@ -50,7 +69,7 @@ const state = {
   mode: 'title', // 'title' | 'creator' | 'match' | 'training' | 'drill' | 'verdict' | 'career' | 'matchSummary'
   trainingType: 'shot',
   drill: null, // { attrKey, rep, maxReps, hits }
-  match: null, // { kind: 'peneira' | 'league', fixture, ... }
+  match: null, // { kind: 'peneira' | 'league' | 'selecao', fixture, ... }
   narrationTimer: null,
   toastTimer: null,
   eventPillTimer: null
@@ -58,6 +77,45 @@ const state = {
 
 const audio = new StadiumAudio();
 let engine = null;
+
+function buildCareerPlayerConfig(career, customKitOverride = null) {
+  const boot = getBootById(career.equippedBootId);
+  const customKit = customKitOverride || getClubKit(career.club?.id) || null;
+  return {
+    ...career.player,
+    bootColor: boot.color,
+    attrs: getEffectiveAttrs(career.attrs, career.equippedBootId),
+    customKit
+  };
+}
+
+function applyHeroBannerForCareer(career, isSelecao = false) {
+  if (!engine) return;
+  if (!career) {
+    engine.setHeroBanner(null);
+    return;
+  }
+  if (isSelecao) {
+    engine.setHeroBanner({ text: 'VAI BRASIL! SELEÇÃO', bg: '#16a34a', st: '#facc15', fg: '#ffffff' });
+    return;
+  }
+  const idol = getIdolatryTier(career.fanSupport);
+  if (idol.bannerPrefix) {
+    const shortName = (career.player?.name || 'CRAQUE').trim().split(/\s+/)[0].toUpperCase().slice(0, 11);
+    const kit = getClubKit(career.club?.id);
+    const bg = kit?.shirt || '#1d4ed8';
+    const st = kit?.trim && kit.trim !== bg ? kit.trim : '#facc15';
+    const fg = ['#f8fafc', '#facc15', '#eab308', '#7dd3fc'].includes(bg.toLowerCase()) ? '#0f172a' : '#ffffff';
+    engine.setHeroBanner({
+      text: `${idol.bannerPrefix} ${shortName} #${career.player?.jerseyNumber || 10}`,
+      bg,
+      st,
+      fg
+    });
+  } else {
+    engine.setHeroBanner(null);
+  }
+}
 
 function showToast(message) {
   const el = $('toast');
@@ -103,7 +161,7 @@ function refreshTitleSaveStrip() {
     contBtn.classList.remove('hidden');
     $('saved-career-name').textContent = state.savedCareer.player.name;
     const clubLabel = state.savedCareer.club?.name || 'Base Sub-20';
-    const ovr = calcOvr(state.savedCareer.attrs, state.savedCareer.player.position);
+    const ovr = getEffectiveCareerOvr(state.savedCareer);
     $('saved-career-meta').textContent = `${state.savedCareer.player.position} · OVR ${ovr} · ${clubLabel}`;
   } else {
     strip.classList.add('hidden');
@@ -258,6 +316,7 @@ function startPeneiraMatch() {
     .join('');
 
   updateMatchHud();
+  engine?.setHeroBanner(null);
   engine?.setPlayerConfig(state.player);
   engine?.setMatchEnergy(100);
   engine?.setMode('matchIdle');
@@ -299,7 +358,7 @@ function startLeagueMatch() {
   };
 
   state.mode = 'match';
-  state.player = { ...state.career.player, attrs: state.career.attrs };
+  state.player = buildCareerPlayerConfig(state.career);
   setActiveScreen('match');
   $('panel-briefing').classList.remove('hidden');
   $('panel-narration').classList.add('hidden');
@@ -320,8 +379,64 @@ function startLeagueMatch() {
   `;
 
   updateMatchHud();
+  applyHeroBannerForCareer(state.career, false);
   engine?.setPlayerConfig(state.player);
   engine?.setMatchEnergy(state.career.energy);
+  engine?.setMode('matchIdle');
+}
+
+function startSelecaoMatch() {
+  if (!state.career) return;
+  const fixture = getNextSelecaoFixture(state.career);
+  if (!fixture) {
+    showToast('Nenhuma partida da Seleção pendente no momento.');
+    return;
+  }
+
+  const seq = buildSelecaoMatchSequence(state.career, fixture.opponent).map((step) => ({
+    ...step,
+    oppKit: fixture.opponent.kit
+  }));
+
+  state.match = {
+    kind: 'selecao',
+    fixture,
+    homeCode: 'BRA',
+    awayCode: fixture.opponent.code,
+    contextLabel: fixture.label,
+    clock: 0,
+    scoreHome: 0,
+    scoreAway: 0,
+    rating: 6.5,
+    energy: 100,
+    scoutInterest: 85,
+    momentIndex: 0,
+    sequence: seq,
+    stats: { goals: 0, assists: 0, tackles: 0, golacos: 0 },
+    inPlay: false
+  };
+
+  state.mode = 'match';
+  state.player = buildCareerPlayerConfig(state.career, SELECAO_KIT);
+  setActiveScreen('match');
+  $('panel-briefing').classList.remove('hidden');
+  $('panel-narration').classList.add('hidden');
+  $('briefing-avatar').textContent = 'BR';
+  $('briefing-role').textContent = `Seleção Brasileira · ${fixture.label}`;
+  $('briefing-title').textContent = `Brasil × ${fixture.opponent.name}`;
+  $('hud-meter-label').textContent = 'Nação';
+  $('briefing-quote').textContent = '“Você veste a Amarelinha hoje! O Brasil inteiro confia no seu talento no mata-mata.”';
+
+  $('briefing-goals').innerHTML = `
+    <li><span>Competição</span><span class="goal-status done">Copa das Nações</span></li>
+    <li><span>Adversário</span><span class="goal-status pending">${fixture.opponent.name} (${fixture.opponent.strength})</span></li>
+    <li><span>Lances decisivos</span><span class="goal-status done">${seq.length} lances</span></li>
+  `;
+
+  updateMatchHud();
+  applyHeroBannerForCareer(state.career, true);
+  engine?.setPlayerConfig(state.player);
+  engine?.setMatchEnergy(100);
   engine?.setMode('matchIdle');
 }
 
@@ -355,9 +470,11 @@ function kickoffMatch() {
   $('panel-briefing').classList.add('hidden');
   $('panel-narration').classList.remove('hidden');
   $('narration-log').innerHTML = '';
-  const intro = state.match?.kind === 'league'
-    ? `Bola rolando para ${state.match.homeCode} × ${state.match.awayCode}!`
-    : 'Apito inicial! A peneira começou sob os olhos de Seu Valdir.';
+  const intro = state.match?.kind === 'selecao'
+    ? `Hino cantado! Bola rolando para Brasil × ${state.match.awayCode}!`
+    : state.match?.kind === 'league'
+      ? `Bola rolando para ${state.match.homeCode} × ${state.match.awayCode}!`
+      : 'Apito inicial! A peneira começou sob os olhos de Seu Valdir.';
   appendLog(state.match?.clock || 0, intro, true);
   resumeNarration();
 }
@@ -370,12 +487,16 @@ function resumeNarration() {
   if (m.momentIndex >= m.sequence.length) {
     $('narration-status').textContent = 'Minutos finais…';
     $('btn-fast-moment').textContent = 'Encerrar Partida (90\')';
-    $('btn-fast-moment').onclick = () => (m.kind === 'league' ? finishLeagueMatch() : finishPeneira());
+    const endMatch = () => {
+      if (m.kind === 'selecao') finishSelecaoMatch();
+      else if (m.kind === 'league') finishLeagueMatch();
+      else finishPeneira();
+    };
+    $('btn-fast-moment').onclick = endMatch;
     state.narrationTimer = setInterval(() => {
       if (m.clock >= 90) {
         clearInterval(state.narrationTimer);
-        if (m.kind === 'league') finishLeagueMatch();
-        else finishPeneira();
+        endMatch();
         return;
       }
       m.clock = Math.min(90, m.clock + 2);
@@ -521,7 +642,11 @@ function handlePlayResult(res) {
 
   $('play-retry-row').classList.remove('hidden');
   $('btn-play-continue').textContent = m.momentIndex >= m.sequence.length
-    ? (m.kind === 'league' ? 'Ver Resumo do Jogo' : 'Ver Relatório do Olheiro')
+    ? (m.kind === 'selecao'
+        ? 'Ver Resumo da Seleção'
+        : m.kind === 'league'
+          ? 'Ver Resumo do Jogo'
+          : 'Ver Relatório do Olheiro')
     : 'Continuar Partida';
   $('btn-play-continue').onclick = () => {
     $('hud-play').classList.add('hidden');
@@ -529,7 +654,8 @@ function handlePlayResult(res) {
     $('play-retry-row').classList.add('hidden');
     $('play-telemetry').classList.add('hidden');
     if (m.momentIndex >= m.sequence.length) {
-      if (m.kind === 'league') finishLeagueMatch();
+      if (m.kind === 'selecao') finishSelecaoMatch();
+      else if (m.kind === 'league') finishLeagueMatch();
       else finishPeneira();
     } else {
       $('panel-narration').classList.remove('hidden');
@@ -549,6 +675,7 @@ function finishPeneira() {
   const verdict = buildScoutVerdict(state.player.position, m.stats, m.rating, m.scoutInterest);
   state.mode = 'verdict';
   setActiveScreen('verdict');
+  engine?.setHeroBanner(null);
   engine?.setMode('title');
 
   $('verdict-headline').textContent = verdict.headline;
@@ -592,6 +719,7 @@ function finishPeneira() {
         peneiraStats: { ...m.stats, rating: Number(m.rating.toFixed(1)), scoutInterest: Math.round(m.scoutInterest) },
         energy: 100
       });
+      requestMarketOffers(careerData, 'all');
       state.career = careerData;
       saveCareer(careerData);
       refreshTitleSaveStrip();
@@ -623,6 +751,7 @@ function finishLeagueMatch() {
 
   state.mode = 'matchSummary';
   setActiveScreen('matchSummary');
+  engine?.setHeroBanner(null);
   engine?.setMode('title');
 
   $('summary-round-label').textContent = `${m.contextLabel} · Fim de Jogo`;
@@ -632,7 +761,7 @@ function finishLeagueMatch() {
   $('summary-stats').innerHTML = `
     <div class="stat-cell"><span>Gols</span><strong>${m.stats.goals}</strong></div>
     <div class="stat-cell"><span>Assists</span><strong>${m.stats.assists}</strong></div>
-    <div class="stat-cell"><span>Desarmes</span><strong>${m.stats.tackles}</strong></div>
+    <div class="stat-cell"><span>Saldo</span><strong>+${formatMoneyBRL(result.payout?.total || 0).replace('R$ ', '')}</strong></div>
     <div class="stat-cell"><span>Técnico</span><strong>${result.trustDelta >= 0 ? '+' : ''}${result.trustDelta}</strong></div>
   `;
 
@@ -642,15 +771,60 @@ function finishLeagueMatch() {
   $('summary-notes').innerHTML = notes.map((n) => `<li><span>${n}</span><span class="goal-status done">OK</span></li>`).join('');
 }
 
-/* === Career Hub (Etapa 2) === */
+function finishSelecaoMatch() {
+  clearInterval(state.narrationTimer);
+  audio.playWhistle('fulltime');
+  audio.setCrowdTension(0.36);
+
+  const m = state.match;
+  const result = recordSelecaoMatch(state.career, {
+    scoreHome: m.scoreHome,
+    scoreAway: m.scoreAway,
+    rating: Number(m.rating.toFixed(1)),
+    goals: m.stats.goals,
+    assists: m.stats.assists,
+    tackles: m.stats.tackles,
+    endEnergy: m.energy
+  });
+  saveCareer(state.career);
+  refreshTitleSaveStrip();
+
+  state.mode = 'matchSummary';
+  setActiveScreen('matchSummary');
+  engine?.setHeroBanner(null);
+  engine?.setMode('title');
+
+  $('summary-round-label').textContent = `${m.contextLabel} · Seleção Brasileira`;
+  $('summary-headline').textContent = result.headline;
+  $('summary-rating').textContent = m.rating.toFixed(1);
+  $('summary-scoreboard').textContent = `BRA ${m.scoreHome} × ${m.scoreAway} ${m.awayCode}`;
+  $('summary-stats').innerHTML = `
+    <div class="stat-cell"><span>Gols</span><strong>${m.stats.goals}</strong></div>
+    <div class="stat-cell"><span>Assists</span><strong>${m.stats.assists}</strong></div>
+    <div class="stat-cell"><span>Desarmes</span><strong>${m.stats.tackles}</strong></div>
+    <div class="stat-cell"><span>Jogos BR</span><strong>${state.career.nationalTeam.caps}</strong></div>
+  `;
+
+  $('summary-notes').innerHTML = result.notes.map((n) => `<li><span>${n}</span><span class="goal-status done">OK</span></li>`).join('');
+}
+
+/* === Career Hub (Etapas 2 & 3) === */
 function setCareerTab(tabName) {
-  const map = { agenda: 'ctab-agenda', train: 'ctab-train', coach: 'ctab-coach', table: 'ctab-table' };
+  const map = {
+    agenda: 'ctab-agenda',
+    train: 'ctab-train',
+    market: 'ctab-market',
+    shop: 'ctab-shop',
+    coach: 'ctab-coach',
+    table: 'ctab-table'
+  };
   Object.entries(map).forEach(([k, id]) => {
     const btn = $(id);
+    if (!btn) return;
     const active = k === tabName;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-selected', String(active));
-    $(`cpanel-${k}`).classList.toggle('active', active);
+    $(`cpanel-${k}`)?.classList.toggle('active', active);
   });
 }
 
@@ -658,7 +832,12 @@ function renderCareerHub() {
   const c = state.career;
   if (!c) return;
   ensureCareerInitialized(c);
-  const ovr = calcOvr(c.attrs, c.player.position);
+  const ovr = getEffectiveCareerOvr(c);
+  const effectiveAttrs = getEffectiveAttrs(c.attrs, c.equippedBootId);
+  const equippedBoot = getBootById(c.equippedBootId);
+  const idol = getIdolatryTier(c.fanSupport);
+  const activeSponsor = getSponsorById(c.sponsorId);
+  const selecaoFx = getNextSelecaoFixture(c);
   const dayName = DAYS_OF_WEEK[c.calendar.dayIndex] || 'Segunda';
   const div = DIVISIONS[c.season.divisionId] || DIVISIONS.sub20;
   const status = getSquadStatus(c.coachTrust);
@@ -669,8 +848,17 @@ function renderCareerHub() {
   $('career-club-line').textContent = `${c.club?.name || 'Clube'} · ${div.shortName}`;
   $('career-day-label').textContent = `Sem. ${c.calendar.week} · ${dayName.slice(0, 3)}`;
   $('career-energy-val').textContent = `${Math.round(c.energy)}%`;
+  $('career-wallet-val').textContent = formatMoneyBRL(c.wallet);
 
   // Agenda
+  const selecaoAgendaCard = $('selecao-agenda-card');
+  if (selecaoFx) {
+    selecaoAgendaCard.classList.remove('hidden');
+    $('selecao-agenda-label').textContent = `${selecaoFx.label}: BRA × ${selecaoFx.opponent.code}`;
+  } else {
+    selecaoAgendaCard.classList.add('hidden');
+  }
+
   $('career-div-badge').textContent = div.shortName;
   if (fixture) {
     $('career-fixture-label').textContent = fixture.label;
@@ -712,8 +900,11 @@ function renderCareerHub() {
   const canTrain = c.calendar.dayIndex < 6 && c.energy >= 20 && c.season.phase !== 'complete';
   ATTR_KEYS.forEach((key) => {
     const meta = ATTR_META[key];
-    const val = c.attrs[key];
+    const baseVal = c.attrs[key];
+    const effVal = effectiveAttrs[key];
+    const bonus = effVal - baseVal;
     const xp = c.xp[key] || 0;
+    const valText = bonus > 0 ? `${effVal} <small style="font-size:11px;color:var(--emerald)">(+${bonus})</small>` : `${baseVal}`;
     const row = document.createElement('div');
     row.className = 'train-row';
     row.innerHTML = `
@@ -722,7 +913,7 @@ function renderCareerHub() {
           <strong>${meta.label}</strong>
           <span>${meta.code} · XP ${xp}/100</span>
         </div>
-        <strong class="train-row-val">${val}</strong>
+        <strong class="train-row-val">${valText}</strong>
       </div>
       <div class="meter-track"><div class="meter-fill energy" style="width:${xp}%"></div></div>
       <div class="train-row-btns">
@@ -742,7 +933,166 @@ function renderCareerHub() {
     trainList.appendChild(row);
   });
 
-  // Treinador
+  // Mercado (Etapa 3)
+  const ct = c.contract;
+  $('contract-role-badge').textContent = ct.isLoan ? 'Empréstimo' : `${ct.seasonsLeft} temp.`;
+  $('contract-summary').innerHTML = `
+    <div class="contract-meta-cell"><span>Salário Semanal</span><strong>${formatMoneyBRL(ct.salary)}</strong></div>
+    <div class="contract-meta-cell"><span>Bônus por Gol</span><strong>+${formatMoneyBRL(ct.goalBonus)}</strong></div>
+    <div class="contract-meta-cell"><span>Bônus Vitória</span><strong>+${formatMoneyBRL(ct.winBonus)}</strong></div>
+    <div class="contract-meta-cell"><span>Vínculo</span><strong>${ct.isLoan && ct.parentClub ? `Empr. (${ct.parentClub.name.slice(0, 12)})` : (c.club?.name || 'Clube')}</strong></div>
+  `;
+  $('contract-cooldown-note').textContent = ct.cooldownWeeks > 0
+    ? `Diretor Rodrigo aguarda ${ct.cooldownWeeks} semana(s) para nova renegociação.`
+    : 'Janela aberta para renegociar salário e luvas com o Diretor Rodrigo.';
+  document.querySelectorAll('[data-negotiate]').forEach((btn) => {
+    btn.disabled = ct.cooldownWeeks > 0;
+  });
+
+  const marketList = $('market-offers-list');
+  marketList.innerHTML = '';
+  if (!c.marketOffers || c.marketOffers.length === 0) {
+    marketList.innerHTML = '<p class="energy-tip">Toque em “Pedir Empréstimo” ou “Buscar Propostas” para abrir negociações.</p>';
+  } else {
+    c.marketOffers.forEach((offer, idx) => {
+      const isEurope = offer.divisionId === 'europaLiga' || offer.divisionId === 'championsElite';
+      const badgeClass = offer.kind === 'loan' ? 'loan' : isEurope ? 'europe' : '';
+      const row = document.createElement('div');
+      row.className = 'market-offer-row';
+      row.innerHTML = `
+        <div class="market-offer-top">
+          <div class="market-offer-info">
+            <input class="offer-name-input" type="text" maxlength="26" value="${offer.clubName}" aria-label="Editar clube da proposta ${idx + 1}" />
+            <div class="market-offer-meta">
+              <span class="market-offer-badge ${badgeClass}">${offer.divisionShort} · ${offer.kind === 'loan' ? 'Empréstimo' : isEurope ? 'Europa' : 'Compra'}</span>
+              <span>${formatMoneyBRL(offer.weeklySalary)}/sem · Luvas ${formatMoneyBRL(offer.signingBonus)}</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary btn-mini">Assinar</button>
+        </div>
+      `;
+      const input = row.querySelector('.offer-name-input');
+      row.querySelector('button').addEventListener('click', () => {
+        const res = acceptCareerOffer(c, offer.id, input.value);
+        if (res.ok) {
+          saveCareer(c);
+          state.player = buildCareerPlayerConfig(c);
+          engine?.setPlayerConfig(state.player);
+          refreshTitleSaveStrip();
+          renderCareerHub();
+          hapticGoal();
+        }
+        showToast(res.message);
+      });
+      marketList.appendChild(row);
+    });
+  }
+
+  // Seleção Brasileira
+  const nt = c.nationalTeam;
+  $('val-selecao').textContent = selecaoFx ? 'CONVOCADO!' : `${Math.round(nt.callUpScore)}%`;
+  $('bar-selecao').style.width = `${selecaoFx ? 100 : Math.min(100, Math.round(nt.callUpScore))}%`;
+  $('selecao-stats-row').innerHTML = `
+    <div class="stat-cell"><span>Jogos BR</span><strong>${nt.caps}</strong></div>
+    <div class="stat-cell"><span>Gols</span><strong>${nt.goals}</strong></div>
+    <div class="stat-cell"><span>Assists</span><strong>${nt.assists}</strong></div>
+    <div class="stat-cell"><span>Copas</span><strong>${nt.titles}</strong></div>
+  `;
+  const btnMarketSel = $('btn-market-selecao');
+  if (selecaoFx) {
+    $('selecao-market-status').textContent = `Convocado! Próximo duelo: Brasil × ${selecaoFx.opponent.name} (${selecaoFx.label}).`;
+    btnMarketSel.classList.remove('hidden');
+  } else {
+    $('selecao-market-status').textContent = 'Brilhe em campo, suba seu OVR e chegue à elite europeia para acelerar a convocação!';
+    btnMarketSel.classList.add('hidden');
+  }
+
+  // Galeria de Troféus
+  $('ballon-dor-count').textContent = `${c.careerTotals?.ballonDor || 0} Bola(s) de Ouro`;
+  const trophiesList = $('career-trophies-list');
+  if (!c.trophies || c.trophies.length === 0) {
+    trophiesList.innerHTML = '<p class="energy-tip">Vença ligas, a Copa das Nações ou conquiste a Bola de Ouro Superstar para preencher a sala.</p>';
+  } else {
+    trophiesList.innerHTML = c.trophies
+      .map((t) => `<span class="trophy-pill ${t.kind === 'ballonDor' ? 'ballon' : t.kind === 'world' ? 'world' : ''}">${t.kind === 'ballonDor' ? '★ ' : t.kind === 'world' ? 'BR ' : ''}${t.label}</span>`)
+      .join('');
+  }
+
+  // Loja (Etapa 3)
+  $('shop-wallet-val').textContent = formatMoneyBRL(c.wallet);
+  $('shop-sponsor-val').textContent = activeSponsor ? activeSponsor.name : 'Nenhum';
+  $('shop-image-mult').textContent = `Imagem ×${idol.imageMult.toFixed(2)}`;
+
+  const sponsorsList = $('sponsors-list');
+  sponsorsList.innerHTML = '';
+  SPONSORS_CATALOG.forEach((sp) => {
+    const isActive = c.sponsorId === sp.id;
+    const meetsOvr = ovr >= sp.minOvr;
+    const meetsFan = (c.fanSupport || 0) >= sp.minFan;
+    const eligible = meetsOvr && meetsFan;
+    const row = document.createElement('div');
+    row.className = `sponsor-row${isActive ? ' active' : ''}`;
+    row.innerHTML = `
+      <div class="sponsor-info">
+        <strong>${sp.name} · ${sp.tier}</strong>
+        <span>${formatMoneyBRL(sp.weeklyPay)}/sem · Gol +${formatMoneyBRL(sp.goalBonus)} · Vit. +${formatMoneyBRL(sp.winBonus)}</span>
+        <span style="color:${eligible ? 'var(--emerald)' : 'var(--chalk-dim)'}">Req: OVR ${sp.minOvr}+ · Torcida ${sp.minFan}%+</span>
+      </div>
+      <div class="shop-action-col">
+        <button type="button" class="btn ${isActive ? 'btn-secondary' : 'btn-primary'} btn-mini" ${isActive || !eligible ? 'disabled' : ''}>${isActive ? 'Ativo' : 'Assinar'}</button>
+      </div>
+    `;
+    row.querySelector('button').addEventListener('click', () => {
+      const res = signSponsor(c, sp.id, ovr);
+      if (res.ok) {
+        saveCareer(c);
+        renderCareerHub();
+        hapticImpact('medium');
+      }
+      showToast(res.message);
+    });
+    sponsorsList.appendChild(row);
+  });
+
+  const bootsList = $('boots-list');
+  bootsList.innerHTML = '';
+  BOOTS_CATALOG.forEach((boot) => {
+    const owned = c.ownedBoots.includes(boot.id);
+    const equipped = c.equippedBootId === boot.id;
+    const bonusEntries = Object.entries(boot.bonuses || {});
+    const bonusHtml = bonusEntries.length
+      ? bonusEntries.map(([k, v]) => `<span class="boot-bonus-tag">${ATTR_META[k]?.code || k} +${v}</span>`).join('')
+      : '<span class="boot-bonus-tag">Padrão</span>';
+    const row = document.createElement('div');
+    row.className = `boot-row${equipped ? ' active' : ''}`;
+    row.innerHTML = `
+      <span class="boot-swatch" style="background:linear-gradient(135deg, ${boot.color} 68%, ${boot.trim} 68%)"></span>
+      <div class="boot-info">
+        <strong>${boot.name}</strong>
+        <span>${boot.desc}</span>
+        <div class="boot-bonus-tags">${bonusHtml}</div>
+      </div>
+      <div class="shop-action-col">
+        <span class="shop-price-tag">${owned ? (equipped ? 'No pé' : 'Sua') : formatMoneyBRL(boot.price)}</span>
+        <button type="button" class="btn ${equipped ? 'btn-secondary' : owned ? 'btn-gold' : 'btn-primary'} btn-mini" ${equipped ? 'disabled' : ''}>${equipped ? 'Equipada' : owned ? 'Equipar' : 'Comprar'}</button>
+      </div>
+    `;
+    row.querySelector('button').addEventListener('click', () => {
+      const res = buyOrEquipBoot(c, boot.id);
+      if (res.ok) {
+        saveCareer(c);
+        state.player = buildCareerPlayerConfig(c);
+        engine?.setPlayerConfig(state.player);
+        refreshTitleSaveStrip();
+        renderCareerHub();
+        hapticImpact('medium');
+      }
+      showToast(res.message);
+    });
+    bootsList.appendChild(row);
+  });
+
+  // Técnico & Idolatria
   $('coach-reply-box').textContent = c.lastCoachReply;
   $('val-trust').textContent = `${Math.round(c.coachTrust)}%`;
   $('bar-trust').style.width = `${Math.round(c.coachTrust)}%`;
@@ -750,6 +1100,8 @@ function renderCareerHub() {
   $('bar-morale').style.width = `${Math.round(c.squadMorale)}%`;
   $('val-fans').textContent = `${Math.round(c.fanSupport)}%`;
   $('bar-fans').style.width = `${Math.round(c.fanSupport)}%`;
+  $('val-idolatry-tier').textContent = idol.label;
+  $('val-idolatry-mult').textContent = `Imagem ×${idol.imageMult.toFixed(2)}${idol.bannerPrefix ? ' · Faixa 3D!' : ''}`;
 
   $('coach-objectives').innerHTML = c.objectives
     .map((o) => `<li><span>${o.title}<br/><small style="color:var(--chalk-dim)">${o.desc}</small></span><span class="goal-status ${o.done ? 'done' : 'pending'}">${o.done ? '✓ ' : ''}${o.current}/${o.target}</span></li>`)
@@ -788,6 +1140,11 @@ function renderCareerHub() {
     });
     tbody.appendChild(tr);
   });
+
+  // Keep equipped boot visual in preview title backdrop
+  if (equippedBoot && state.mode === 'career') {
+    engine?.setPlayerConfig(buildCareerPlayerConfig(c));
+  }
 }
 
 function openCareerHub(tab = 'agenda') {
@@ -800,11 +1157,12 @@ function openCareerHub(tab = 'agenda') {
     return;
   }
   ensureCareerInitialized(state.career);
-  state.player = { ...state.career.player, attrs: state.career.attrs };
+  state.player = buildCareerPlayerConfig(state.career);
   state.mode = 'career';
   setActiveScreen('career');
   setCareerTab(tab);
   renderCareerHub();
+  applyHeroBannerForCareer(state.career, false);
   engine?.setPlayerConfig(state.player);
   engine?.setMode('title');
 }
@@ -819,7 +1177,8 @@ function startInteractiveDrill(attrKey) {
   $('hud-play').classList.remove('hidden');
   $('hud-play').classList.remove('training-active');
   $('training-toolbar').classList.add('hidden');
-  state.player = { ...state.career.player, attrs: state.career.attrs };
+  state.player = buildCareerPlayerConfig(state.career);
+  applyHeroBannerForCareer(state.career, false);
   engine?.setPlayerConfig(state.player);
   engine?.setMatchEnergy(state.career.energy);
   launchNextDrillRep();
@@ -846,6 +1205,7 @@ function startTraining(type = 'shot') {
   $('hud-play').classList.remove('hidden');
   $('hud-play').classList.add('training-active');
   $('training-toolbar').classList.remove('hidden');
+  engine?.setHeroBanner(null);
   engine?.setPlayerConfig(state.player);
   engine?.setMatchEnergy(100);
   startTrainingPlay(type);
@@ -877,6 +1237,7 @@ function goHome() {
   state.mode = 'title';
   refreshTitleSaveStrip();
   setActiveScreen('title');
+  engine?.setHeroBanner(null);
   engine?.setPlayerConfig(state.player);
   engine?.setMode('title');
   audio.setCrowdTension(0.18);
@@ -1011,12 +1372,48 @@ function bindUI() {
     audio.unlock();
     startLeagueMatch();
   });
+  $('btn-go-selecao').addEventListener('click', () => {
+    audio.unlock();
+    startSelecaoMatch();
+  });
+  $('btn-market-selecao').addEventListener('click', () => {
+    audio.unlock();
+    startSelecaoMatch();
+  });
   $('btn-next-season').addEventListener('click', () => {
     if (!state.career) return;
     const newSeason = startNextSeason(state.career);
     saveCareer(state.career);
     renderCareerHub();
     showToast(`Temporada ${newSeason.year}: ${newSeason.divisionName}!`);
+  });
+
+  // Etapa 3: Contract negotiation & transfer/loan market
+  document.querySelectorAll('[data-negotiate]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!state.career) return;
+      const res = negotiateContract(state.career, btn.dataset.negotiate, getEffectiveCareerOvr(state.career));
+      saveCareer(state.career);
+      renderCareerHub();
+      if (res.ok && res.accepted) hapticImpact('medium');
+      showToast(res.message);
+    });
+  });
+
+  $('btn-req-loan').addEventListener('click', () => {
+    if (!state.career) return;
+    requestMarketOffers(state.career, 'loan');
+    saveCareer(state.career);
+    renderCareerHub();
+    showToast('Propostas de empréstimo atualizadas!');
+  });
+
+  $('btn-req-transfer').addEventListener('click', () => {
+    if (!state.career) return;
+    requestMarketOffers(state.career, 'all');
+    saveCareer(state.career);
+    renderCareerHub();
+    showToast('Novas propostas de transferência chegaram!');
   });
 
   // Coach talk buttons

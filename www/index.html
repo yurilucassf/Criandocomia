@@ -82,7 +82,7 @@
         </nav>
 
         <footer class="title-foot">
-          <span>Etapa 2 · Temporadas, Drible, Rebote &amp; Treinador</span>
+          <span>Etapa 3 · Contratos, Europa, Chuteiras 3D &amp; Seleção</span>
         </footer>
       </div>
     </section>
@@ -395,19 +395,32 @@
               <span>Energia</span>
               <strong id="career-energy-val">100%</strong>
             </div>
+            <div class="career-wallet-pill">
+              <strong id="career-wallet-val">R$ 1.500</strong>
+            </div>
           </div>
         </header>
 
         <div class="career-tabs" role="tablist" aria-label="Abas da carreira">
           <button id="ctab-agenda" class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="cpanel-agenda">Agenda</button>
           <button id="ctab-train" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-train">Treinos</button>
-          <button id="ctab-coach" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-coach">Treinador</button>
+          <button id="ctab-market" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-market">Mercado</button>
+          <button id="ctab-shop" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-shop">Loja</button>
+          <button id="ctab-coach" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-coach">Técnico</button>
           <button id="ctab-table" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-table">Tabela</button>
         </div>
 
         <div class="career-scroll">
           <!-- Tab: Agenda -->
           <div id="cpanel-agenda" class="tab-panel active" role="tabpanel" aria-labelledby="ctab-agenda">
+            <div id="selecao-agenda-card" class="selecao-banner-card hidden">
+              <div>
+                <span class="pos-badge selecao-badge">Seleção BR</span>
+                <strong id="selecao-agenda-label">Copa das Nações · Quartas</strong>
+              </div>
+              <button id="btn-go-selecao" class="btn btn-gold btn-mini" type="button">Jogar</button>
+            </div>
+
             <div class="fixture-card">
               <div class="fixture-top">
                 <span id="career-div-badge" class="pos-badge">Sub-20</span>
@@ -448,7 +461,85 @@
             <div id="career-train-list" class="train-list"></div>
           </div>
 
-          <!-- Tab: Treinador -->
+          <!-- Tab: Mercado (Etapa 3) -->
+          <div id="cpanel-market" class="tab-panel" role="tabpanel" aria-labelledby="ctab-market">
+            <div class="contract-card">
+              <div class="offers-head">
+                <h3>Contrato Atual · Diretor Rodrigo</h3>
+                <span id="contract-role-badge" class="status-chip">Fixo</span>
+              </div>
+              <div id="contract-summary" class="contract-meta-grid"></div>
+              <p id="contract-cooldown-note" class="energy-tip"></p>
+              <div class="negotiate-grid">
+                <button type="button" class="chip-btn" data-negotiate="safe">Renovar +15%</button>
+                <button type="button" class="chip-btn" data-negotiate="ambitious">Pedir +35%</button>
+                <button type="button" class="chip-btn" data-negotiate="star">Estrela +60%</button>
+              </div>
+            </div>
+
+            <div class="market-card">
+              <div class="offers-head">
+                <h3>Mercado &amp; Europa</h3>
+                <span>Edite o nome antes de assinar</span>
+              </div>
+              <div class="train-row-btns">
+                <button id="btn-req-loan" type="button" class="btn btn-secondary btn-mini">Pedir Empréstimo</button>
+                <button id="btn-req-transfer" type="button" class="btn btn-primary btn-mini">Buscar Propostas</button>
+              </div>
+              <div id="market-offers-list" class="offers-list"></div>
+            </div>
+
+            <div class="selecao-card">
+              <div class="trust-row">
+                <span>Seleção Brasileira · Convocação</span>
+                <strong id="val-selecao">18%</strong>
+              </div>
+              <div class="meter-track"><div id="bar-selecao" class="meter-fill gold" style="width: 18%"></div></div>
+              <div id="selecao-stats-row" class="season-mini-stats"></div>
+              <p id="selecao-market-status" class="energy-tip"></p>
+              <button id="btn-market-selecao" type="button" class="btn btn-gold btn-mini hidden">Entrar em Campo pela Seleção</button>
+            </div>
+
+            <div class="trophy-card">
+              <div class="offers-head">
+                <h3>Galeria de Troféus</h3>
+                <span id="ballon-dor-count">0 Bolas de Ouro</span>
+              </div>
+              <div id="career-trophies-list" class="trophy-badges"></div>
+            </div>
+          </div>
+
+          <!-- Tab: Loja (Etapa 3) -->
+          <div id="cpanel-shop" class="tab-panel" role="tabpanel" aria-labelledby="ctab-shop">
+            <div class="shop-wallet-bar">
+              <div>
+                <span>Saldo na Conta</span>
+                <strong id="shop-wallet-val">R$ 1.500</strong>
+              </div>
+              <div class="shop-sponsor-active">
+                <span>Patrocínio Ativo</span>
+                <strong id="shop-sponsor-val">Nenhum</strong>
+              </div>
+            </div>
+
+            <div class="shop-section">
+              <div class="offers-head">
+                <h3>Patrocinadores Oficiais</h3>
+                <span id="shop-image-mult">Imagem ×1.00</span>
+              </div>
+              <div id="sponsors-list" class="shop-list"></div>
+            </div>
+
+            <div class="shop-section">
+              <div class="offers-head">
+                <h3>Chuteiras 3D (bônus reais)</h3>
+                <span>Saldo 100% jogando</span>
+              </div>
+              <div id="boots-list" class="shop-list"></div>
+            </div>
+          </div>
+
+          <!-- Tab: Técnico -->
           <div id="cpanel-coach" class="tab-panel" role="tabpanel" aria-labelledby="ctab-coach">
             <div class="scout-header">
               <div class="scout-avatar" aria-hidden="true">PM</div>
@@ -477,6 +568,11 @@
                 <strong id="val-fans">32%</strong>
               </div>
               <div class="meter-track"><div id="bar-fans" class="meter-fill info" style="width: 32%"></div></div>
+
+              <div class="idolatry-pill">
+                <span>Idolatria: <strong id="val-idolatry-tier">Promessa da Torcida</strong></span>
+                <small id="val-idolatry-mult">Bônus de imagem ×1.08</small>
+              </div>
             </div>
 
             <div class="field">
@@ -516,7 +612,7 @@
                 <tbody id="career-standings-body"></tbody>
               </table>
             </div>
-            <p class="table-legend">G4 (top 4) classifica para Semifinal e Final mata-mata. Campeão garante acesso!</p>
+            <p class="table-legend">G4 (top 4) classifica para Semifinal e Final mata-mata. Campeão garante acesso (Série A → Europa → Champions)!</p>
           </div>
         </div>
       </div>

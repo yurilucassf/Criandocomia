@@ -796,7 +796,7 @@ export class Pitch3DEngine {
       { text: 'TORCIDA QUE VIBRA', bg: '#1d4ed8', st: '#f8fafc', fg: '#ffffff', x: -12.0, y: 5.5, z: backBaseZ - 3.6, w: 9.6 },
       { text: 'JOGA COM ALMA', bg: '#15803d', st: '#facc15', fg: '#ffffff', x: 12.0, y: 5.5, z: backBaseZ - 3.6, w: 8.8 }
     ];
-    banners.forEach((b) => {
+    banners.forEach((b, idx) => {
       const tex = createBannerTexture(b.text, b.bg, b.st, b.fg);
       const mesh = new THREE.Mesh(
         new THREE.PlaneGeometry(b.w, 1.15),
@@ -804,6 +804,10 @@ export class Pitch3DEngine {
       );
       mesh.position.set(b.x, b.y, b.z);
       this.scene.add(mesh);
+      if (idx === 1) {
+        this.heroBannerMesh = mesh;
+        this.heroBannerDefault = { text: b.text, bg: b.bg, st: b.st, fg: b.fg };
+      }
     });
 
     // Side stand banners
@@ -1431,9 +1435,32 @@ export class Pitch3DEngine {
     return true;
   }
 
+  setHeroBanner(config) {
+    if (!this.heroBannerMesh || !this.heroBannerDefault) return;
+    const target = config || this.heroBannerDefault;
+    const mat = this.heroBannerMesh.material;
+    if (mat.map && mat.map !== this.heroBannerDefaultMap) {
+      mat.map.dispose();
+    }
+    if (!config) {
+      if (!this.heroBannerDefaultMap) {
+        this.heroBannerDefaultMap = createBannerTexture(
+          target.text,
+          target.bg,
+          target.st,
+          target.fg
+        );
+      }
+      mat.map = this.heroBannerDefaultMap;
+    } else {
+      mat.map = createBannerTexture(target.text, target.bg, target.st, target.fg);
+    }
+    mat.needsUpdate = true;
+  }
+
   setPlayerConfig(player) {
     this.playerConfig = { ...player };
-    const kit = getKitPreset(player.kitId);
+    const kit = player.customKit || getKitPreset(player.kitId);
 
     const buildHero = () =>
       buildPlayerModel({
@@ -1618,9 +1645,20 @@ export class Pitch3DEngine {
     };
     this.crowdExcitement = 0.34;
 
-    const kit = getKitPreset(this.playerConfig?.kitId);
-    const heroIsRed = kit.id === 'rubro-negro';
-    const oppKit = heroIsRed
+    const kit = this.playerConfig?.customKit || getKitPreset(this.playerConfig?.kitId);
+    const shirtHex = (kit.shirt || '').toLowerCase();
+    const heroIsRed =
+      kit.id === 'rubro-negro' ||
+      ['#b91c1c', '#dc2626', '#c81e1e', '#991b1b', '#881337', '#7f1d1d', '#ef4444'].includes(shirtHex) ||
+      (() => {
+        const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/.exec(shirtHex);
+        if (!m) return false;
+        const r = parseInt(m[1], 16);
+        const g = parseInt(m[2], 16);
+        const b = parseInt(m[3], 16);
+        return r > 140 && r > g * 1.65 && r > b * 1.65;
+      })();
+    const oppKit = play.oppKit || (heroIsRed
       ? {
           shirtColor: '#f1f5f9',
           trimColor: '#1e3a8a',
@@ -1634,7 +1672,7 @@ export class Pitch3DEngine {
           shortsColor: '#dc2626',
           socksColor: '#ef4444',
           numberColor: '#ffffff'
-        };
+        });
 
     const makeOpp = (num, skin, x, z, role) => {
       const def = buildPlayerModel({ ...oppKit, jerseyNumber: num, skinTone: skin });

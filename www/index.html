@@ -68,7 +68,7 @@
 
         <nav class="title-actions" aria-label="Menu principal">
           <button id="btn-start-career" class="btn btn-primary" type="button">
-            Iniciar Carreira (A Peneira)
+            Iniciar Modo História (Da Rua ao Topo)
           </button>
           <button id="btn-continue-career" class="btn btn-gold hidden" type="button">
             Continuar Carreira
@@ -82,7 +82,7 @@
         </nav>
 
         <footer class="title-foot">
-          <span>Etapa 3 · Contratos, Europa, Chuteiras 3D &amp; Seleção</span>
+          <span>Etapa 4 · Modo História, Score! Hero, Visual FC27 &amp; Casa 3D</span>
         </footer>
       </div>
     </section>
@@ -121,8 +121,8 @@
               <div class="field field-num">
                 <label>Idade</label>
                 <div class="segmented" role="group" aria-label="Idade inicial">
-                  <button type="button" class="seg-btn active" data-age="15">15</button>
-                  <button type="button" class="seg-btn" data-age="16">16</button>
+                  <button type="button" class="seg-btn active" data-age="14">14</button>
+                  <button type="button" class="seg-btn" data-age="15">15</button>
                 </div>
               </div>
             </div>
@@ -225,7 +225,7 @@
         <div class="creator-footer">
           <button id="btn-creator-back" class="btn btn-secondary btn-compact" type="button">Voltar</button>
           <button id="btn-go-peneira" class="btn btn-primary btn-grow" type="button">
-            Ir para a Peneira
+            Começar na Rua (Cap. 1)
           </button>
         </div>
       </div>
@@ -298,7 +298,7 @@
           <span id="play-type-badge" class="play-badge">CHUTE</span>
           <span id="play-context-text" class="play-context">Peneira · 18'</span>
         </div>
-        <p id="play-instruction" class="play-instruction">Conduza, drible ou deslize para chutar com curva</p>
+        <p id="play-instruction" class="play-instruction">Toque em um companheiro p/ passar ou deslize p/ chutar</p>
       </div>
 
       <div id="play-event-pill" class="play-event-pill hidden" role="status"></div>
@@ -308,25 +308,15 @@
         <span id="telemetry-curve">Curva 0%</span>
       </div>
 
-      <!-- Carry & Skill Dribble Controls (only shown in carry / rebound states) -->
-      <div id="carry-controls" class="carry-controls hidden">
-        <div id="carry-stick" class="carry-stick" role="application" aria-label="Controle para conduzir a bola">
-          <div id="carry-knob" class="carry-knob"></div>
-          <span class="carry-label">Conduzir</span>
-        </div>
-        <button id="btn-skill-cut" class="skill-cut-btn" type="button" aria-label="Executar drible ou corte rápido">
-          Drible
-        </button>
-      </div>
-
       <div id="training-toolbar" class="training-toolbar hidden">
         <div class="training-modes" role="group" aria-label="Modo de treino">
-          <button type="button" class="mode-btn active" data-train="shot">Chute</button>
+          <button type="button" class="mode-btn active" data-train="attack">Ataque</button>
+          <button type="button" class="mode-btn" data-train="buildup">Saída</button>
+          <button type="button" class="mode-btn" data-train="playmaker">Passe</button>
           <button type="button" class="mode-btn" data-train="freekick">Falta</button>
-          <button type="button" class="mode-btn" data-train="pass">Passe</button>
-          <button type="button" class="mode-btn" data-train="dribble">Drible</button>
           <button type="button" class="mode-btn" data-train="tackle">Desarme</button>
         </div>
+        <button id="btn-training-venue" class="btn btn-secondary btn-mini" type="button">Estádio</button>
         <button id="btn-training-reset" class="btn btn-secondary btn-mini" type="button">Novo</button>
       </div>
 
@@ -402,17 +392,34 @@
         </header>
 
         <div class="career-tabs" role="tablist" aria-label="Abas da carreira">
-          <button id="ctab-agenda" class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="cpanel-agenda">Agenda</button>
+          <button id="ctab-agenda" class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="cpanel-agenda">Jornada</button>
           <button id="ctab-train" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-train">Treinos</button>
+          <button id="ctab-life" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-life">Casa 3D</button>
           <button id="ctab-market" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-market">Mercado</button>
           <button id="ctab-shop" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-shop">Loja</button>
-          <button id="ctab-coach" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-coach">Técnico</button>
-          <button id="ctab-table" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-table">Tabela</button>
+          <button id="ctab-coach" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-coach">Clube</button>
+        </div>
+
+        <!-- Live 3D Rotatable House & Garage Viewport (visible only on Casa 3D tab) -->
+        <div id="house-3d-viewport" class="house-3d-viewport hidden">
+          <div class="house-vp-top">
+            <span id="house-level-badge" class="house-level-badge">Nível 1 · Simples da Vila</span>
+          </div>
+          <p class="house-drag-hint">Arraste para girar sua Casa &amp; Garagem 3D</p>
         </div>
 
         <div class="career-scroll">
-          <!-- Tab: Agenda -->
+          <!-- Tab: Jornada (História + Agenda) -->
           <div id="cpanel-agenda" class="tab-panel active" role="tabpanel" aria-labelledby="ctab-agenda">
+            <div id="story-chapter-card" class="story-chapter-card">
+              <div class="story-chapter-head">
+                <span id="story-chapter-badge" class="pos-badge selecao-badge">Cap. 3</span>
+                <button id="btn-open-episode" type="button" class="btn btn-gold btn-mini hidden">Novo Episódio!</button>
+              </div>
+              <h3 id="story-chapter-title">A Promessa da Base</h3>
+              <p id="story-chapter-desc">Primeiro alojamento, rotina de treino sério e a luta pela camisa titular no Sub-20.</p>
+            </div>
+
             <div id="selecao-agenda-card" class="selecao-banner-card hidden">
               <div>
                 <span class="pos-badge selecao-badge">Seleção BR</span>
@@ -439,11 +446,11 @@
 
             <div class="energy-bar-card">
               <div class="energy-head">
-                <span>Fôlego Natural (sem comprar energia)</span>
+                <span>Fôlego Natural (bônus da sua Casa!)</span>
                 <strong id="career-energy-text">100/100</strong>
               </div>
               <div class="meter-track"><div id="career-energy-bar" class="meter-fill energy" style="width: 100%"></div></div>
-              <p class="energy-tip">A energia se recupera naturalmente descansando entre os dias até o jogo de domingo.</p>
+              <p class="energy-tip">A energia se recupera descansando entre dias. Camas e academias melhores na Casa 3D aumentam sua recuperação!</p>
             </div>
 
             <div class="agenda-actions">
@@ -459,6 +466,25 @@
           <div id="cpanel-train" class="tab-panel" role="tabpanel" aria-labelledby="ctab-train">
             <p class="panel-intro">Evolua seus atributos durante a semana (Seg–Sáb). No Campo 3D você ganha bônus de XP!</p>
             <div id="career-train-list" class="train-list"></div>
+          </div>
+
+          <!-- Tab: Casa 3D & Estilo de Vida (Etapa 4) -->
+          <div id="cpanel-life" class="tab-panel" role="tabpanel" aria-labelledby="ctab-life">
+            <div class="life-bonuses-grid">
+              <div class="stat-cell"><span>Energia/dia</span><strong id="life-bonus-energy">+0</strong></div>
+              <div class="stat-cell"><span>XP Treino</span><strong id="life-bonus-xp">×1.00</strong></div>
+              <div class="stat-cell"><span>Imagem</span><strong id="life-bonus-sponsor">×1.00</strong></div>
+            </div>
+
+            <div class="life-cat-bar" role="group" aria-label="Categorias de estilo de vida">
+              <button type="button" class="life-cat-btn active" data-life-cat="furniture">Mobiliar</button>
+              <button type="button" class="life-cat-btn" data-life-cat="homes">Imóveis</button>
+              <button type="button" class="life-cat-btn" data-life-cat="cars">Garagem</button>
+              <button type="button" class="life-cat-btn" data-life-cat="family">Vida</button>
+            </div>
+
+            <div id="life-car-colors-row" class="swatch-row hidden" role="group" aria-label="Cor da pintura do carro"></div>
+            <div id="lifestyle-items-list" class="shop-list"></div>
           </div>
 
           <!-- Tab: Mercado (Etapa 3) -->
@@ -539,80 +565,86 @@
             </div>
           </div>
 
-          <!-- Tab: Técnico -->
+          <!-- Tab: Clube (Técnico & Torcida + Tabela da Liga) -->
           <div id="cpanel-coach" class="tab-panel" role="tabpanel" aria-labelledby="ctab-coach">
-            <div class="scout-header">
-              <div class="scout-avatar" aria-hidden="true">PM</div>
-              <div>
-                <p class="scout-role">Técnico Principal</p>
-                <h3>Prof. Marcos</h3>
-              </div>
-            </div>
-            <p id="coach-reply-box" class="scout-quote compact"></p>
-
-            <div class="trust-meters">
-              <div class="trust-row">
-                <span>Confiança do Técnico</span>
-                <strong id="val-trust">54%</strong>
-              </div>
-              <div class="meter-track"><div id="bar-trust" class="meter-fill scout" style="width: 54%"></div></div>
-
-              <div class="trust-row">
-                <span>Moral do Elenco</span>
-                <strong id="val-morale">58%</strong>
-              </div>
-              <div class="meter-track"><div id="bar-morale" class="meter-fill energy" style="width: 58%"></div></div>
-
-              <div class="trust-row">
-                <span>Apoio da Torcida</span>
-                <strong id="val-fans">32%</strong>
-              </div>
-              <div class="meter-track"><div id="bar-fans" class="meter-fill info" style="width: 32%"></div></div>
-
-              <div class="idolatry-pill">
-                <span>Idolatria: <strong id="val-idolatry-tier">Promessa da Torcida</strong></span>
-                <small id="val-idolatry-mult">Bônus de imagem ×1.08</small>
-              </div>
+            <div class="club-sub-toggle">
+              <button id="btn-club-sub-coach" type="button" class="chip-btn active">Técnico &amp; Torcida</button>
+              <button id="btn-club-sub-table" type="button" class="chip-btn">Tabela da Liga</button>
             </div>
 
-            <div class="field">
-              <label>Metas Ativas</label>
-              <ul id="coach-objectives" class="goals-list compact"></ul>
-            </div>
+            <div id="club-sub-coach">
+              <div class="scout-header">
+                <div class="scout-avatar" aria-hidden="true">PM</div>
+                <div>
+                  <p class="scout-role">Técnico Principal</p>
+                  <h3>Prof. Marcos</h3>
+                </div>
+              </div>
+              <p id="coach-reply-box" class="scout-quote compact"></p>
 
-            <div class="field">
-              <label>Conversar com o Treinador (1x por semana)</label>
-              <div class="coach-talk-grid">
-                <button type="button" class="chip-btn" data-talk="ask_chance">Pedir mais chances</button>
-                <button type="button" class="chip-btn" data-talk="ask_focus">Onde preciso melhorar?</button>
-                <button type="button" class="chip-btn" data-talk="promise_big">Chamar a responsabilidade</button>
-                <button type="button" class="chip-btn" data-talk="ask_rest">Pedir descanso leve</button>
+              <div class="trust-meters">
+                <div class="trust-row">
+                  <span>Confiança do Técnico</span>
+                  <strong id="val-trust">54%</strong>
+                </div>
+                <div class="meter-track"><div id="bar-trust" class="meter-fill scout" style="width: 54%"></div></div>
+
+                <div class="trust-row">
+                  <span>Moral do Elenco</span>
+                  <strong id="val-morale">58%</strong>
+                </div>
+                <div class="meter-track"><div id="bar-morale" class="meter-fill energy" style="width: 58%"></div></div>
+
+                <div class="trust-row">
+                  <span>Apoio da Torcida</span>
+                  <strong id="val-fans">32%</strong>
+                </div>
+                <div class="meter-track"><div id="bar-fans" class="meter-fill info" style="width: 32%"></div></div>
+
+                <div class="idolatry-pill">
+                  <span>Idolatria: <strong id="val-idolatry-tier">Promessa da Torcida</strong></span>
+                  <small id="val-idolatry-mult">Bônus de imagem ×1.08</small>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Metas Ativas</label>
+                <ul id="coach-objectives" class="goals-list compact"></ul>
+              </div>
+
+              <div class="field">
+                <label>Conversar com o Treinador (1x por semana)</label>
+                <div class="coach-talk-grid">
+                  <button type="button" class="chip-btn" data-talk="ask_chance">Pedir mais chances</button>
+                  <button type="button" class="chip-btn" data-talk="ask_focus">Onde preciso melhorar?</button>
+                  <button type="button" class="chip-btn" data-talk="promise_big">Chamar a responsabilidade</button>
+                  <button type="button" class="chip-btn" data-talk="ask_rest">Pedir descanso leve</button>
+                </div>
               </div>
             </div>
-          </div>
 
-          <!-- Tab: Tabela -->
-          <div id="cpanel-table" class="tab-panel" role="tabpanel" aria-labelledby="ctab-table">
-            <div class="offers-head">
-              <h3 id="table-div-title">Brasileiro Sub-20</h3>
-              <span>Toque no nome para editar</span>
+            <div id="club-sub-table" class="hidden">
+              <div class="offers-head">
+                <h3 id="table-div-title">Brasileiro Sub-20</h3>
+                <span>Toque no nome para editar</span>
+              </div>
+              <div class="table-wrap">
+                <table class="standings-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Clube</th>
+                      <th>PTS</th>
+                      <th>J</th>
+                      <th>V</th>
+                      <th>SG</th>
+                    </tr>
+                  </thead>
+                  <tbody id="career-standings-body"></tbody>
+                </table>
+              </div>
+              <p class="table-legend">G4 (top 4) classifica para Semifinal e Final mata-mata. Campeão garante acesso (Série A → Europa → Champions)!</p>
             </div>
-            <div class="table-wrap">
-              <table class="standings-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Clube</th>
-                    <th>PTS</th>
-                    <th>J</th>
-                    <th>V</th>
-                    <th>SG</th>
-                  </tr>
-                </thead>
-                <tbody id="career-standings-body"></tbody>
-              </table>
-            </div>
-            <p class="table-legend">G4 (top 4) classifica para Semifinal e Final mata-mata. Campeão garante acesso (Série A → Europa → Champions)!</p>
           </div>
         </div>
       </div>
@@ -668,6 +700,25 @@
           </div>
           <p id="backup-feedback" class="backup-feedback" aria-live="polite"></p>
         </div>
+      </div>
+    </div>
+
+    <!-- MODAL: STORY EPISODE / CUTSCENE (ETAPA 4) -->
+    <div id="modal-story" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="story-speaker-name">
+      <div class="modal-card story-modal-card">
+        <div class="modal-head">
+          <span id="story-chapter-tag" class="pos-badge selecao-badge">Capítulo 1 · Rua</span>
+          <button id="btn-close-story" class="icon-btn hidden" type="button" aria-label="Fechar episódio">×</button>
+        </div>
+        <div class="scout-header">
+          <div id="story-speaker-avatar" class="scout-avatar" aria-hidden="true">DH</div>
+          <div>
+            <p id="story-speaker-role" class="scout-role">Sua mãe · Vila Esperança</p>
+            <h3 id="story-speaker-name">Dona Helena</h3>
+          </div>
+        </div>
+        <p id="story-narrative-text" class="scout-quote"></p>
+        <div id="story-choices-list" class="story-choices-list"></div>
       </div>
     </div>
 

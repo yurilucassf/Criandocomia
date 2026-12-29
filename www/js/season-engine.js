@@ -17,17 +17,25 @@ import {
   updateSelecaoAndAwards,
   formatMoneyBRL
 } from './career-etapa3.js';
+import {
+  ensureLifestyleFields,
+  getLifestyleBonuses
+} from './lifestyle-3d.js';
+import {
+  ensureStoryFields,
+  checkAndUnlockStoryEpisodes
+} from './story-chapters.js';
 
 export const DAYS_OF_WEEK = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 
 export const ATTR_KEYS = ['finish', 'curve', 'pass', 'tackle', 'physical'];
 
 export const ATTR_META = {
-  finish: { key: 'finish', code: 'FIN', label: 'Finalização', trainType: 'shot' },
+  finish: { key: 'finish', code: 'FIN', label: 'Finalização', trainType: 'attack' },
   curve: { key: 'curve', code: 'CUR', label: 'Curva / Falta', trainType: 'freekick' },
-  pass: { key: 'pass', code: 'PAS', label: 'Passe / Visão', trainType: 'pass' },
+  pass: { key: 'pass', code: 'PAS', label: 'Passe / Visão', trainType: 'playmaker' },
   tackle: { key: 'tackle', code: 'DES', label: 'Desarme', trainType: 'tackle' },
-  physical: { key: 'physical', code: 'FIS', label: 'Condução / Físico', trainType: 'dribble' }
+  physical: { key: 'physical', code: 'FIS', label: 'Ritmo / Físico', trainType: 'buildup' }
 };
 
 export const DIVISION_ORDER = ['sub20', 'serieC', 'serieB', 'serieA', 'europaLiga', 'championsElite'];
@@ -273,6 +281,9 @@ export function ensureCareerInitialized(career) {
     career.lastCoachReply = '“Bem-vindo ao CT! Cuida da energia durante a semana, treina firme e ganha sua vaga no time titular.”';
   }
   ensureEtapa3Fields(career);
+  ensureLifestyleFields(career);
+  ensureStoryFields(career, career.seedStory || null);
+  if (career.seedStory) delete career.seedStory;
   career.stage = career.season.divisionId === 'sub20' ? 'base-sub20' : `pro-${career.season.divisionId}`;
   return career;
 }
@@ -354,15 +365,19 @@ export function restOneDay(career) {
   if (career.calendar.dayIndex >= 6) {
     return { ok: false, message: 'Hoje já é domingo — dia de jogo!' };
   }
+  const bonuses = getLifestyleBonuses(career);
   career.calendar.dayIndex += 1;
   const before = career.energy;
-  career.energy = Math.min(100, career.energy + 22);
+  const recovery = 22 + bonuses.dailyEnergyBonus;
+  career.energy = Math.min(100, career.energy + recovery);
   const gained = career.energy - before;
+  const extraTxt = bonuses.dailyEnergyBonus > 0 ? ` (+${bonuses.dailyEnergyBonus} Casa)` : '';
   return {
     ok: true,
     gained,
+    houseBonus: bonuses.dailyEnergyBonus,
     message: gained > 0
-      ? `Dia de descanso! Energia +${gained} (${career.energy}%).`
+      ? `Dia de descanso! Energia +${gained}${extraTxt} (${career.energy}%).`
       : 'Você descansou bem e está com 100% de energia!'
   };
 }
@@ -370,8 +385,10 @@ export function restOneDay(career) {
 export function advanceToMatchday(career) {
   const daysLeft = Math.max(0, 6 - career.calendar.dayIndex);
   if (daysLeft === 0) return { daysLeft: 0, gained: 0 };
+  const bonuses = getLifestyleBonuses(career);
   const before = career.energy;
-  career.energy = Math.min(100, career.energy + daysLeft * 20);
+  const perDay = 20 + Math.round(bonuses.dailyEnergyBonus * 0.6);
+  career.energy = Math.min(100, career.energy + daysLeft * perDay);
   career.calendar.dayIndex = 6;
   return { daysLeft, gained: career.energy - before };
 }
@@ -387,9 +404,10 @@ export function trainAttribute(career, attrKey, bonusMultiplier = 1) {
     return { ok: false, message: 'Atributo inválido.' };
   }
 
+  const bonuses = getLifestyleBonuses(career);
   career.calendar.dayIndex += 1;
   career.energy = Math.max(12, career.energy - 16);
-  const gainXp = Math.round(28 * bonusMultiplier);
+  const gainXp = Math.round(28 * bonusMultiplier * bonuses.trainXpMult);
   career.xp[attrKey] = (career.xp[attrKey] || 0) + gainXp;
 
   let leveledUp = false;
@@ -404,14 +422,15 @@ export function trainAttribute(career, attrKey, bonusMultiplier = 1) {
   career.player.attrs = getEffectiveAttrs(career.attrs, career.equippedBootId);
 
   const meta = ATTR_META[attrKey];
+  const casaNote = bonuses.trainXpMult > 1 ? ` (Casa ×${bonuses.trainXpMult.toFixed(2)})` : '';
   return {
     ok: true,
     gainXp,
     leveledUp,
     newValue: career.attrs[attrKey],
     message: leveledUp
-      ? `Evolução! ${meta.label} subiu para ${career.attrs[attrKey]} (+${gainXp} XP)!`
-      : `Treino concluído: ${meta.label} +${gainXp} XP.`
+      ? `Evolução! ${meta.label} subiu para ${career.attrs[attrKey]} (+${gainXp} XP${casaNote})!`
+      : `Treino concluído: ${meta.label} +${gainXp} XP${casaNote}.`
   };
 }
 
@@ -467,27 +486,27 @@ export function buildMatchSequenceForCareer(career, opponent) {
   const pool = isDef
     ? [
         { type: 'tackle', label: 'Duelo 1x1 na Defesa', intro: 'O atacante adversário acelerou na sua direção!' },
-        { type: 'pass', label: 'Ligação Direta', intro: 'Seu ponta disparou nas costas da defesa!' },
-        { type: 'dribble', label: 'Arrancada de Trás', intro: 'Espaço aberto! Conduz, dribla o marcador e finaliza!' },
+        { type: 'buildup', label: 'Saída de Pressão', intro: 'Troque 2 passes até a zona verde para quebrar a marcação!', startAt: 'hero' },
+        { type: 'playmaker', label: 'Ligação Direta', intro: 'Seu ponta disparou nas costas da defesa!', startAt: 'hero' },
         { type: 'tackle', label: 'Bote Providencial', intro: 'Se passar, sai na cara do goleiro!' },
         { type: 'freekick', label: 'Subida na Bola Parada', intro: 'Falta boa na entrada da área adversária!' },
-        { type: 'shot', label: 'Sobra na Entrada da Área', intro: 'Bola limpa pra você bater pro gol!' }
+        { type: 'attack', label: 'Sobra na Entrada da Área', intro: 'Combine com o time até o gol!', startAt: 'mate' }
       ]
     : isMid
       ? [
-          { type: 'pass', label: 'Passe Entrelinhas', intro: 'O centroavante infiltrou entre os zagueiros!' },
-          { type: 'dribble', label: 'Condução & Drible', intro: 'Volante veio seco na marcação. Tira dele!' },
-          { type: 'shot', label: 'Chute de Fora', intro: 'A defesa recuou e deu o chute!' },
+          { type: 'playmaker', label: 'Passe Entrelinhas', intro: 'O centroavante infiltrou entre os zagueiros!', startAt: 'hero' },
+          { type: 'buildup', label: 'Construção sob Pressão', intro: 'Complete 2 passes até a zona avançada!', startAt: 'hero' },
+          { type: 'attack', label: 'Tabela na Meia-Lua', intro: 'Combine de primeira e finalize pro gol!', startAt: 'mate' },
           { type: 'freekick', label: 'Falta Frontal', intro: 'Chance de bater por fora da barreira!' },
           { type: 'tackle', label: 'Pressão na Saída', intro: 'Rouba a bola no meio para armar o contra-ataque!' },
           { type: 'penalty', label: 'Pênalti Decisivo', intro: 'Olho no goleiro! Decide o jogo!' }
         ]
       : [
-          { type: 'dribble', label: 'Arrancada e Drible', intro: 'Você recebeu em velocidade! Passa pela marcação e bate!' },
-          { type: 'shot', label: 'Finalização na Área', intro: 'Marcador fechando — abre ângulo e finaliza!' },
-          { type: 'pass', label: 'Pivô e Assistência', intro: 'Companheiro entrou livre pelo corredor!' },
+          { type: 'attack', label: 'Ataque Combinado', intro: 'A jogada começa no meio — toque pra você ou pro colega e decida!', startAt: 'mate' },
+          { type: 'playmaker', label: 'Pivô e Assistência', intro: 'Companheiro entrou livre pelo corredor!', startAt: 'hero' },
+          { type: 'buildup', label: 'Virada de Jogo', intro: 'Troque 2 passes limpos até a zona verde!', startAt: 'hero' },
           { type: 'freekick', label: 'Falta Perigosa', intro: 'Capricha na curva!' },
-          { type: 'shot', label: 'Bola Viva na Meia-Lua', intro: 'Zagueiro pressionando! Seja rápido!' },
+          { type: 'attack', label: 'Bola Viva na Área', intro: 'Finalize ou sirva o companheiro melhor colocado!', startAt: 'hero' },
           { type: 'penalty', label: 'Pênalti', intro: 'Estádio em silêncio — é só você e o goleiro!' }
         ];
 
@@ -693,11 +712,12 @@ export function recordMatchAndAdvance(career, summary) {
   career.calendar.dayIndex = 0;
   career.coachTalkedThisWeek = false;
 
-  // Etapa 3: financial payout (salary + bonuses + sponsor * idolatry image multiplier)
-  const payout = calculateMatchPayout(career, summary, won);
+  // Etapa 3 & 4: financial payout (salary + bonuses + sponsor * idolatry * lifestyle image multiplier)
+  const lifeBonuses = getLifestyleBonuses(career);
+  const payout = calculateMatchPayout(career, summary, won, lifeBonuses.sponsorMult);
   career.wallet = (career.wallet || 0) + payout.total;
   if (payout.sponsorPay > 0) {
-    notes.push(`Pagamento: +${formatMoneyBRL(payout.total)} (Clube ${formatMoneyBRL(payout.clubPay)} + Patrocínio ${formatMoneyBRL(payout.sponsorPay)}).`);
+    notes.push(`Pagamento: +${formatMoneyBRL(payout.total)} (Clube ${formatMoneyBRL(payout.clubPay)} + Patrocínio ${formatMoneyBRL(payout.sponsorPay)} · ×${payout.imageMult.toFixed(2)}).`);
   } else {
     notes.push(`Pagamento: +${formatMoneyBRL(payout.total)} (salário e bônus do clube).`);
   }
@@ -718,6 +738,12 @@ export function recordMatchAndAdvance(career, summary) {
   );
   notes.push(...awardNotes);
 
+  // Etapa 4: check & unlock story chapters / life episodes
+  const unlockedEp = checkAndUnlockStoryEpisodes(career);
+  if (unlockedEp) {
+    notes.push('Novo capítulo da história disponível na aba Jornada!');
+  }
+
   // Refresh market offers mid-season (round 7) and end of season
   if (s.phase === 'complete' || (s.phase === 'league' && s.round === 7)) {
     generateMarketOffers(career, getEffectiveCareerOvr(career), 'all', DIVISIONS);
@@ -727,7 +753,7 @@ export function recordMatchAndAdvance(career, summary) {
   }
 
   // Natural rest overnight after matchday
-  career.energy = Math.min(100, career.energy + 18);
+  career.energy = Math.min(100, career.energy + 18 + Math.round(lifeBonuses.dailyEnergyBonus * 0.6));
 
   return {
     won,
@@ -781,6 +807,7 @@ export function startNextSeason(career) {
   career.objectives = createInitialObjectives(career.player.position);
   career.season = buildNewSeason(nextDivId, career.club, career.calendar.year);
   career.stage = nextDivId === 'sub20' ? 'base-sub20' : `pro-${nextDivId}`;
+  checkAndUnlockStoryEpisodes(career);
   return career.season;
 }
 
@@ -792,6 +819,7 @@ export function acceptCareerOffer(career, offerId, customName) {
   const res = acceptMarketOffer(career, offerId, customName, buildNewSeason);
   if (res.ok) {
     career.objectives = createInitialObjectives(career.player.position);
+    checkAndUnlockStoryEpisodes(career);
   }
   return res;
 }
@@ -805,18 +833,18 @@ export function buildSelecaoMatchSequence(career, opponent) {
   const templates = isDef
     ? [
         { type: 'tackle', label: 'Duelo pela Seleção', intro: 'Contra-ataque perigoso! Trava o camisa 9 rival!' },
-        { type: 'pass', label: 'Lançamento da Zaga', intro: 'Ponta da Seleção disparou livre na diagonal!' },
-        { type: 'dribble', label: 'Saída de Bola com Classe', intro: 'Quebra a primeira linha e chega no ataque!' },
+        { type: 'buildup', label: 'Saída de Bola Canarinho', intro: 'Troque 2 passes sob pressão até a zona verde!', startAt: 'hero' },
+        { type: 'playmaker', label: 'Lançamento da Zaga', intro: 'Ponta da Seleção disparou livre na diagonal!', startAt: 'hero' },
         { type: 'tackle', label: 'Corte Salvando o Brasil', intro: 'Último homem antes da área!' },
         { type: 'freekick', label: 'Falta da Amarelinha', intro: 'Você subiu para bater com categoria!' },
-        { type: 'shot', label: 'Sobra na Grande Área', intro: 'Bate forte para fazer o país vibrar!' }
+        { type: 'attack', label: 'Sobra na Grande Área', intro: 'Trabalhe com o ataque até a rede!', startAt: 'mate' }
       ]
     : [
-        { type: 'dribble', label: 'Ginga Brasileira', intro: 'Marcação dupla fechando — passa por cima e finaliza!' },
-        { type: 'shot', label: 'Finalização com a Amarelinha', intro: 'Bola limpa na entrada da área adversária!' },
-        { type: 'pass', label: 'Assistência de Craque', intro: 'Companheiro da Seleção infiltrou entre os zagueiros!' },
+        { type: 'buildup', label: 'Tiki-Taka da Seleção', intro: 'Quebre a marcação alta com 2 passes até a zona verde!', startAt: 'hero' },
+        { type: 'attack', label: 'Finalização com a Amarelinha', intro: 'Tabela rápida na entrada da área adversária!', startAt: 'mate' },
+        { type: 'playmaker', label: 'Assistência de Craque', intro: 'Companheiro da Seleção infiltrou entre os zagueiros!', startAt: 'hero' },
         { type: 'freekick', label: 'Falta na Meia-Lua', intro: 'O estádio inteiro canta o hino — capricha na curva!' },
-        { type: 'shot', label: 'Chance Decisiva', intro: 'Defesa aberta! Bate no canto!' },
+        { type: 'attack', label: 'Chance Decisiva', intro: 'Combine com o time ou chute no canto!', startAt: 'hero' },
         { type: 'penalty', label: 'Pênalti pelo Brasil', intro: 'Coração na mão — só você e o goleiro!' }
       ];
 

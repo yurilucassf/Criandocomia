@@ -563,16 +563,16 @@ export function buildPlayerModel(config = {}) {
     return tex;
   };
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: skinTone, roughness: 0.56, metalness: 0.02 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.66, metalness: 0.04 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.62 });
-  const shortsMat = new THREE.MeshStandardMaterial({ color: shortsColor, roughness: 0.72, metalness: 0.03 });
-  const sockMat = new THREE.MeshStandardMaterial({ color: socksColor, roughness: 0.78 });
-  const bootMat = new THREE.MeshStandardMaterial({ color: bootColor, roughness: 0.34, metalness: 0.2 });
-  const soleMat = new THREE.MeshStandardMaterial({ color: '#141916', roughness: 0.5 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: skinTone, roughness: 0.48, metalness: 0.04 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.58, metalness: 0.05 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.52, metalness: 0.08 });
+  const shortsMat = new THREE.MeshStandardMaterial({ color: shortsColor, roughness: 0.66, metalness: 0.04 });
+  const sockMat = new THREE.MeshStandardMaterial({ color: socksColor, roughness: 0.72 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: bootColor, roughness: 0.28, metalness: 0.28 });
+  const soleMat = new THREE.MeshStandardMaterial({ color: '#141916', roughness: 0.48 });
 
   const jerseyTex = registerTex(createJerseyTexture(shirtColor, trimColor, jerseyNumber, numberColor));
-  const torsoMat = new THREE.MeshStandardMaterial({ map: jerseyTex, roughness: 0.66, metalness: 0.03 });
+  const torsoMat = new THREE.MeshStandardMaterial({ map: jerseyTex, roughness: 0.58, metalness: 0.04 });
 
   const shortsNumTex = registerTex(createShortsLegTexture(shortsColor, trimColor, jerseyNumber, true));
   const shortsPlainTex = registerTex(createShortsLegTexture(shortsColor, trimColor, jerseyNumber, false));
@@ -627,9 +627,10 @@ export function buildPlayerModel(config = {}) {
   neck.castShadow = true;
   torso.add(neck);
 
-  // Human Head
+  // Human Head (sleeker EA FC27 1:7.6 head-to-body ratio)
   const head = buildHumanHead(skinMat, hairStyle, hairColor);
-  head.position.set(0, 0.675, -0.006);
+  head.scale.setScalar(0.92);
+  head.position.set(0, 0.668, -0.006);
   torso.add(head);
 
   // Arms with Shoulder + Elbow + Hand / GK Gloves
@@ -1149,6 +1150,90 @@ export function animatePlayerPose(player, pose, t, kickPhase = 0) {
     rightLeg.rotation.set(-0.55 - scr * 0.2, 0, 0.18);
     leftKnee.rotation.x = 0.95;
     rightKnee.rotation.x = 0.95;
+  } else if (pose === 'aimReady') {
+    // Athletic Score! Hero / EA FC27 poised ball-carrier scanning the pitch
+    const scan = Math.sin(t * 1.7);
+    const breath = Math.sin(t * 2.4);
+    body.position.y = 0.92 + breath * 0.009;
+    torso.rotation.set(0.11, scan * 0.05, 0);
+    head.rotation.set(-0.04, scan * 0.18, 0);
+    leftLeg.rotation.set(-0.14, 0, -0.07);
+    rightLeg.rotation.set(0.06, 0, 0.07);
+    leftKnee.rotation.x = 0.22;
+    rightKnee.rotation.x = 0.18;
+    leftArm.rotation.set(-0.18, 0, 0.34);
+    rightArm.rotation.set(0.08, 0, -0.34);
+    leftElbow.rotation.x = -0.58;
+    rightElbow.rotation.x = -0.52;
+  } else if (pose === 'callForBall') {
+    // Teammate pointing forward and asking for the through-ball / pass
+    const pulse = Math.sin(t * 5.2);
+    body.position.y = 0.92 + Math.abs(pulse) * 0.025;
+    torso.rotation.set(0.16, -0.12, 0);
+    head.rotation.set(-0.08, 0.12, 0);
+    rightArm.rotation.set(-2.15 + pulse * 0.12, 0, -0.32);
+    rightElbow.rotation.x = -0.22;
+    leftArm.rotation.set(0.18, 0, 0.32);
+    leftElbow.rotation.x = -0.62;
+    leftLeg.rotation.set(-0.18, 0, -0.05);
+    rightLeg.rotation.set(0.14, 0, 0.05);
+    leftKnee.rotation.x = 0.24;
+    rightKnee.rotation.x = 0.26;
+  } else if (pose === 'trap') {
+    // Cushioning the ball on first touch
+    const k = Math.max(0, Math.min(1, kickPhase));
+    const lift = Math.sin(k * Math.PI);
+    const recvLeg = isLeft ? leftLeg : rightLeg;
+    const recvKnee = isLeft ? leftKnee : rightKnee;
+    body.position.y = 0.89;
+    torso.rotation.set(0.12, 0, 0);
+    recvLeg.rotation.set(0.28 * lift, (isLeft ? 1 : -1) * 0.22 * lift, 0);
+    recvKnee.rotation.x = 0.45 * lift + 0.14;
+    leftArm.rotation.set(-0.15, 0, 0.56);
+    rightArm.rotation.set(-0.15, 0, -0.56);
+    leftElbow.rotation.x = -0.65;
+    rightElbow.rotation.x = -0.65;
+  } else if (pose === 'passPush') {
+    // Crisp inside-foot EA FC27 side-foot pass swing
+    const k = Math.max(0, Math.min(1, kickPhase));
+    const kickLeg = isLeft ? leftLeg : rightLeg;
+    const kickKnee = isLeft ? leftKnee : rightKnee;
+    const plantLeg = isLeft ? rightLeg : leftLeg;
+    const plantKnee = isLeft ? rightKnee : leftKnee;
+    const openSign = isLeft ? 1 : -1;
+    body.position.y = 0.91;
+    torso.rotation.set(0.12, openSign * -0.18 * k, openSign * -0.08);
+    if (k < 0.38) {
+      const w = k / 0.38;
+      kickLeg.rotation.set(-0.42 * w, openSign * 0.34 * w, openSign * -0.12 * w);
+      kickKnee.rotation.x = 0.68 * w;
+    } else {
+      const s = Math.min(1, (k - 0.38) / 0.62);
+      kickLeg.rotation.set(-0.42 + s * 1.12, openSign * 0.32, openSign * -0.08);
+      kickKnee.rotation.x = Math.max(0.1, 0.68 * (1 - s * 0.85));
+    }
+    plantLeg.rotation.x = -0.12;
+    plantKnee.rotation.x = 0.24;
+    leftArm.rotation.set(-0.18, 0, 0.58);
+    rightArm.rotation.set(-0.18, 0, -0.58);
+    leftElbow.rotation.x = -0.62;
+    rightElbow.rotation.x = -0.62;
+  } else if (pose === 'header') {
+    // Airborne header leap for crosses
+    const k = Math.max(0, Math.min(1, kickPhase));
+    const arc = Math.sin(k * Math.PI);
+    body.position.y = 1.18 + arc * 0.18;
+    const snap = k < 0.42 ? -(k / 0.42) * 0.24 : -0.24 + ((k - 0.42) / 0.58) * 0.54;
+    torso.rotation.set(snap, 0, 0);
+    head.rotation.set(snap * 0.85, 0, 0);
+    leftArm.rotation.set(-0.25, 0, 0.92);
+    rightArm.rotation.set(-0.25, 0, -0.92);
+    leftElbow.rotation.x = -0.55;
+    rightElbow.rotation.x = -0.55;
+    leftLeg.rotation.set(-0.24, 0, -0.12);
+    rightLeg.rotation.set(0.18, 0, 0.12);
+    leftKnee.rotation.x = 0.92;
+    rightKnee.rotation.x = 0.85;
   }
 }
 

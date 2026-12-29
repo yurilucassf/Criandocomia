@@ -27,6 +27,13 @@ Jogo de carreira de futebol **3D mobile-first** em português, jogado por desliz
 - **Patrocinadores & Loja de Chuteiras 3D:** 4 faixas de patrocínio e 6 chuteiras com cor 3D real e bônus efetivos de atributo/OVR.
 - **Seleção Brasileira & Prêmios:** barra de convocação, **Copa das Nações** em mata-mata (Quartas → Semifinal → Final com uniforme Amarelinho contra seleções rivais), **Galeria de Troféus** e **Bola de Ouro Superstar**.
 
+## Etapa 4 (Implementada)
+- **Jogabilidade Score! Hero (sem drible):** lances em *freeze-frame* tático com passes encadeados até o fim da jogada (gol, objetivo tático de construção, interceptação, defesa ou bola fora). Toque direto no companheiro para passar ou deslize com curva para enfiar no espaço, cruzar (voleio/cabeceio) ou finalizar no gol.
+- **Assistências reais e jogadas sem gol (`buildup`):** passe com seu jogador (`★ VOCÊ`) para o companheiro finalizar credita gol + assistência; jogadas de saída de pressão possuem **Zona Alvo 3D** brilhante no gramado.
+- **Modo História (`Rua → Terrão → Base → Profissional → Europa → Seleção`):** **Futebol de Rua (`street`)**, **O Terrão (`terrao`)**, **CT Sub-20 (`academy`)** e **Estádio FC27 (`stadium`)**, com episódios e escolhas narrativas interativas na aba **Jornada**.
+- **Visual & Animações inspiradas no EA FC27:** estádio noturno/crepúsculo *obsidian* & *electric lime* (`#a3e635`), gramado profundo realista e poses `aimReady`, `callForBall`, `trap`, `passPush` e `header`.
+- **Estilo de Vida & Casa 3D Interativa (`Casa 3D`):** 4 imóveis (`Casa da Família` → `Mansão Superstar`), 15 móveis em 5 cômodos (com taças 3D na galeria!), 6 veículos (`Bicicleta` → `Hypercar V12`) com escolha de pintura e rotação 360°. Melhora energia diária, XP de treino e bônus de patrocínio.
+
 
 ## Executar Localmente
 ```bash

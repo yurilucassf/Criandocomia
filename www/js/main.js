@@ -48,6 +48,29 @@ import {
   getNextSelecaoFixture,
   recordSelecaoMatch
 } from './career-etapa3.js';
+import {
+  HOMES_CATALOG,
+  FURNITURE_SLOTS,
+  FURNITURE_CATALOG,
+  CARS_CATALOG,
+  CAR_COLORS,
+  getLifestyleBonuses,
+  buyOrSelectHome,
+  buyOrEquipFurniture,
+  buyOrSelectCar,
+  paintSelectedCar,
+  doFamilyLifestyleAction
+} from './lifestyle-3d.js';
+import {
+  INTRO_EPISODES,
+  buildStreetMatch,
+  buildTerraoMatch,
+  getCurrentChapter,
+  getVenueForCareer,
+  getPendingStoryEpisode,
+  applyStoryEpisodeChoice,
+  checkAndUnlockStoryEpisodes
+} from './story-chapters.js';
 import { saveCareer, loadCareer, exportBackupCode, importBackupCode } from './storage.js';
 import { configureNativeShell, hapticImpact, hapticGoal } from './native-bridge.js';
 
@@ -62,14 +85,25 @@ const screens = {
   matchSummary: $('screen-match-summary')
 };
 
+const TRAINING_VENUES = [
+  { id: 'stadium', label: 'Estádio FC' },
+  { id: 'academy', label: 'CT Base' },
+  { id: 'terrao', label: 'Terrão' },
+  { id: 'street', label: 'Rua' }
+];
+
 const state = {
   player: createDefaultPlayer(),
   career: null,
   savedCareer: null,
   mode: 'title', // 'title' | 'creator' | 'match' | 'training' | 'drill' | 'verdict' | 'career' | 'matchSummary'
-  trainingType: 'shot',
-  drill: null, // { attrKey, rep, maxReps, hits }
-  match: null, // { kind: 'peneira' | 'league' | 'selecao', fixture, ... }
+  trainingType: 'attack',
+  trainingVenueIdx: 0,
+  lifeCategory: 'furniture', // 'furniture' | 'homes' | 'cars' | 'family'
+  clubSubTab: 'coach', // 'coach' | 'table'
+  drill: null,
+  match: null, // { kind: 'street' | 'terrao' | 'league' | 'selecao', ... }
+  seedStory: { traits: { family: 0, focus: 0, flair: 0 }, journal: [] },
   narrationTimer: null,
   toastTimer: null,
   eventPillTimer: null
@@ -103,8 +137,8 @@ function applyHeroBannerForCareer(career, isSelecao = false) {
   if (idol.bannerPrefix) {
     const shortName = (career.player?.name || 'CRAQUE').trim().split(/\s+/)[0].toUpperCase().slice(0, 11);
     const kit = getClubKit(career.club?.id);
-    const bg = kit?.shirt || '#1d4ed8';
-    const st = kit?.trim && kit.trim !== bg ? kit.trim : '#facc15';
+    const bg = kit?.shirt || '#0f172a';
+    const st = kit?.trim && kit.trim !== bg ? kit.trim : '#a3e635';
     const fg = ['#f8fafc', '#facc15', '#eab308', '#7dd3fc'].includes(bg.toLowerCase()) ? '#0f172a' : '#ffffff';
     engine.setHeroBanner({
       text: `${idol.bannerPrefix} ${shortName} #${career.player?.jerseyNumber || 10}`,
@@ -119,33 +153,36 @@ function applyHeroBannerForCareer(career, isSelecao = false) {
 
 function showToast(message) {
   const el = $('toast');
+  if (!el) return;
   el.textContent = message;
   el.classList.remove('hidden');
   clearTimeout(state.toastTimer);
-  state.toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+  state.toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
 }
 
 function showEventPill(text) {
   const pill = $('play-event-pill');
+  if (!pill) return;
   pill.textContent = text;
   pill.classList.remove('hidden');
   clearTimeout(state.eventPillTimer);
-  state.eventPillTimer = setTimeout(() => pill.classList.add('hidden'), 2200);
+  state.eventPillTimer = setTimeout(() => pill.classList.add('hidden'), 2400);
 }
 
 function setActiveScreen(name) {
   Object.entries(screens).forEach(([key, el]) => {
     if (el) el.classList.toggle('active', key === name);
   });
-  $('btn-home-quick').classList.toggle('hidden', name === 'title');
-  $('hud-play').classList.add('hidden');
-  $('hud-play').classList.remove('training-active');
-  $('training-toolbar').classList.add('hidden');
-  $('carry-controls').classList.add('hidden');
-  $('play-event-pill').classList.add('hidden');
-  $('play-banner').classList.add('hidden');
-  $('play-retry-row').classList.add('hidden');
-  $('play-telemetry').classList.add('hidden');
+  $('screen-career')?.classList.remove('house-view-active');
+  $('house-3d-viewport')?.classList.add('hidden');
+  $('btn-home-quick')?.classList.toggle('hidden', name === 'title');
+  $('hud-play')?.classList.add('hidden');
+  $('hud-play')?.classList.remove('training-active');
+  $('training-toolbar')?.classList.add('hidden');
+  $('play-event-pill')?.classList.add('hidden');
+  $('play-banner')?.classList.add('hidden');
+  $('play-retry-row')?.classList.add('hidden');
+  $('play-telemetry')?.classList.add('hidden');
 }
 
 function refreshTitleSaveStrip() {
@@ -162,7 +199,8 @@ function refreshTitleSaveStrip() {
     $('saved-career-name').textContent = state.savedCareer.player.name;
     const clubLabel = state.savedCareer.club?.name || 'Base Sub-20';
     const ovr = getEffectiveCareerOvr(state.savedCareer);
-    $('saved-career-meta').textContent = `${state.savedCareer.player.position} · OVR ${ovr} · ${clubLabel}`;
+    const ch = getCurrentChapter(state.savedCareer);
+    $('saved-career-meta').textContent = `Cap. ${ch.num} · OVR ${ovr} · ${clubLabel}`;
   } else {
     strip.classList.add('hidden');
     contBtn.classList.add('hidden');
@@ -171,6 +209,7 @@ function refreshTitleSaveStrip() {
 
 function buildSwatches(containerId, items, activeHex, onPick) {
   const container = $(containerId);
+  if (!container) return;
   container.innerHTML = '';
   items.forEach((item) => {
     const btn = document.createElement('button');
@@ -189,6 +228,7 @@ function buildSwatches(containerId, items, activeHex, onPick) {
 
 function buildKitButtons() {
   const container = $('kit-swatches');
+  if (!container) return;
   container.innerHTML = '';
   KIT_PRESETS.forEach((kit) => {
     const btn = document.createElement('button');
@@ -223,15 +263,17 @@ function renderCreatorAttributes() {
 function openCreator() {
   state.mode = 'creator';
   state.player.attrs = null;
+  state.player.customKit = null;
   setActiveScreen('creator');
   $('input-player-name').value = state.player.name;
   $('input-jersey-number').value = String(state.player.jerseyNumber);
   renderCreatorAttributes();
+  engine?.setVenue('street');
   engine?.setPlayerConfig(state.player);
   engine?.setMode('creator');
 
   const vp = $('creator-viewport');
-  if (!vp.dataset.bound) {
+  if (vp && !vp.dataset.bound) {
     vp.dataset.bound = '1';
     let dragging = false;
     let lastX = 0;
@@ -251,20 +293,18 @@ function openCreator() {
 }
 
 function getPlayInstruction(type) {
-  if (type === 'pass') return 'Passe pro colega (#9/#11) ou chute no gol';
-  if (type === 'dribble') return 'Deslize p/ driblar · Puxe pro gol p/ chutar';
-  if (type === 'tackle') return 'Anel DOURADO: deslize rápido p/ dar o bote!';
-  if (type === 'freekick') return 'Desenhe um arco por fora da barreira!';
-  if (type === 'penalty') return 'Escolha o canto e deslize na força certa';
-  return 'Deslize p/ driblar, passar ou chutar no gol';
+  if (type === 'buildup') return '2 passes até a Zona Alvo verde';
+  if (type === 'playmaker') return 'Toque no colega ou deslize p/ assistir';
+  if (type === 'tackle') return 'Anel DOURADO: deslize p/ desarmar';
+  if (type === 'freekick') return 'Desenhe um arco ou toque no colega';
+  if (type === 'penalty') return 'Escolha o canto e deslize forte';
+  return 'Toque p/ passar · Deslize p/ chutar';
 }
 
 function handlePlayStateChange(playState) {
-  // Pure Star-Soccer / Soccer-Superstar slide-dribble: keep virtual joystick hidden!
-  $('carry-controls').classList.add('hidden');
   if (playState === 'rebound') {
-    $('play-instruction').textContent = 'Bola viva no rebote! Chegue antes da zaga!';
-  } else if (playState === 'carry' && engine?.currentPlay?.type) {
+    $('play-instruction').textContent = 'Bola viva no rebote! A jogada continua!';
+  } else if (playState === 'aiming' && engine?.currentPlay?.type) {
     $('play-instruction').textContent = getPlayInstruction(engine.currentPlay.type);
   }
 }
@@ -272,24 +312,62 @@ function handlePlayStateChange(playState) {
 function handlePlayEvent(ev) {
   if (!ev?.text) return;
   showEventPill(ev.text);
-  if (ev.type === 'dribbleSuccess' || ev.type === 'reboundWon') {
-    hapticImpact('medium');
+  if (ev.type === 'passReceived' || ev.type === 'reboundWon') {
+    hapticImpact('light');
   }
 }
 
-function startPeneiraMatch() {
-  clearInterval(state.narrationTimer);
+/* === Story Cutscene / Episode Modal === */
+function openStoryModal(ep, allowClose, onPick) {
+  const modal = $('modal-story');
+  if (!modal || !ep) return;
+  $('story-chapter-tag').textContent = ep.chapterTag;
+  $('story-speaker-avatar').textContent = ep.speakerAvatar;
+  $('story-speaker-role').textContent = ep.speakerRole;
+  $('story-speaker-name').textContent = ep.speakerName;
+  $('story-narrative-text').textContent = ep.text;
+  $('btn-close-story').classList.toggle('hidden', !allowClose);
+
+  const list = $('story-choices-list');
+  list.innerHTML = '';
+  ep.choices.forEach((choice, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'story-choice-btn';
+    btn.innerHTML = `<span>${choice.label}</span>${choice.tag ? `<span class="story-choice-tag">${choice.tag}</span>` : ''}`;
+    btn.addEventListener('click', () => {
+      modal.classList.add('hidden');
+      onPick(idx, choice);
+    });
+    list.appendChild(btn);
+  });
+  modal.classList.remove('hidden');
+}
+
+function beginStoryOnboarding() {
   const rawName = $('input-player-name').value.trim();
-  state.player.name = rawName || 'Craque';
+  state.player.name = rawName || 'Lukinhas';
   const rawNum = Number($('input-jersey-number').value);
   state.player.jerseyNumber = Number.isFinite(rawNum) ? Math.max(1, Math.min(99, Math.round(rawNum))) : 10;
+  state.seedStory = { traits: { family: 0, focus: 0, flair: 0 }, journal: [] };
 
-  const pos = POSITIONS[state.player.position] || POSITIONS.CA;
+  engine?.setVenue('street');
+  openStoryModal(INTRO_EPISODES.intro_rua, false, (idx, choice) => {
+    if (choice.trait) state.seedStory.traits[choice.trait] = (state.seedStory.traits[choice.trait] || 0) + 10;
+    state.seedStory.journal.push(`Rua da Vila: ${choice.label}`);
+    startStreetIntroMatch();
+  });
+}
+
+function startStreetIntroMatch() {
+  clearInterval(state.narrationTimer);
+  const spec = buildStreetMatch(state.player);
   state.match = {
-    kind: 'peneira',
-    homeCode: 'VAR',
-    awayCode: 'SEL',
-    contextLabel: 'Peneira',
+    kind: 'street',
+    venue: spec.venue,
+    homeCode: spec.homeCode,
+    awayCode: spec.awayCode,
+    contextLabel: spec.contextLabel,
     clock: 0,
     scoreHome: 0,
     scoreAway: 0,
@@ -297,27 +375,69 @@ function startPeneiraMatch() {
     energy: 100,
     scoutInterest: 24,
     momentIndex: 0,
-    sequence: pos.sequence.map((s) => ({ ...s, difficulty: 0.9 })),
-    stats: { goals: 0, assists: 0, tackles: 0, golacos: 0 },
+    sequence: spec.sequence.map((s) => ({ ...s, venue: spec.venue, oppKit: spec.oppKit })),
+    stats: { goals: 0, assists: 0, tackles: 0, golacos: 0, buildups: 0 },
     inPlay: false
   };
+  state.mode = 'match';
+  setActiveScreen('match');
+  $('panel-briefing').classList.remove('hidden');
+  $('panel-narration').classList.add('hidden');
+  $('briefing-avatar').textContent = 'BI';
+  $('briefing-role').textContent = 'Capítulo 1 · Vila Esperança';
+  $('briefing-title').textContent = 'Desafio no Asfalto com o Biel';
+  $('hud-meter-label').textContent = 'Moral';
+  $('briefing-quote').textContent = '“Toca de primeira! Não precisa correr com a bola sozinho: clica no parceiro pra passar, arma a tabela e faz o golzinho antes de escurecer!”';
+  $('briefing-goals').innerHTML = `
+    <li><span>Cenário</span><span class="goal-status done">Futebol de Rua 3D</span></li>
+    <li><span>Jogadas</span><span class="goal-status pending">${spec.sequence.length} lances encadeados</span></li>
+    <li><span>Objetivo</span><span class="goal-status done">Passes, Assistência &amp; Gol</span></li>
+  `;
+  updateMatchHud();
+  engine?.setHeroBanner(null);
+  engine?.setVenue('street');
+  engine?.setPlayerConfig({ ...state.player, customKit: spec.homeKit });
+  engine?.setMatchEnergy(100);
+  engine?.setMode('matchIdle');
+}
 
+function startTerraoIntroMatch() {
+  clearInterval(state.narrationTimer);
+  const spec = buildTerraoMatch(state.player);
+  const pos = POSITIONS[state.player.position] || POSITIONS.CA;
+  state.match = {
+    kind: 'terrao',
+    venue: spec.venue,
+    homeCode: spec.homeCode,
+    awayCode: spec.awayCode,
+    contextLabel: spec.contextLabel,
+    clock: 0,
+    scoreHome: 0,
+    scoreAway: 0,
+    rating: 6.6,
+    energy: 100,
+    scoutInterest: 28,
+    momentIndex: 0,
+    sequence: spec.sequence.map((s) => ({ ...s, venue: spec.venue, oppKit: spec.oppKit })),
+    stats: { goals: 0, assists: 0, tackles: 0, golacos: 0, buildups: 0 },
+    inPlay: false
+  };
   state.mode = 'match';
   setActiveScreen('match');
   $('panel-briefing').classList.remove('hidden');
   $('panel-narration').classList.add('hidden');
   $('briefing-avatar').textContent = 'SV';
-  $('briefing-role').textContent = 'Olheiro Regional · Sub-20';
-  $('briefing-title').textContent = 'Seu Valdir está na arquibancada';
+  $('briefing-role').textContent = 'Capítulo 2 · Terrão São Jorge';
+  $('briefing-title').textContent = 'Seu Valdir está no alambrado!';
   $('hud-meter-label').textContent = 'Olheiro';
   $('briefing-quote').textContent = pos.quote;
   $('briefing-goals').innerHTML = pos.goals
     .map((g) => `<li><span>${g.label}</span><span class="goal-status pending">0/${g.target}</span></li>`)
     .join('');
-
   updateMatchHud();
   engine?.setHeroBanner(null);
-  engine?.setPlayerConfig(state.player);
+  engine?.setVenue('terrao');
+  engine?.setPlayerConfig({ ...state.player, customKit: spec.homeKit });
   engine?.setMatchEnergy(100);
   engine?.setMode('matchIdle');
 }
@@ -329,18 +449,22 @@ function startLeagueMatch() {
     showToast('Temporada concluída! Inicie a próxima temporada.');
     return;
   }
-
   const restInfo = advanceToMatchday(state.career);
   if (restInfo.daysLeft > 0) {
     showToast(`Você descansou ${restInfo.daysLeft}d até domingo (+${restInfo.gained} energia).`);
   }
   saveCareer(state.career);
 
+  const venue = getVenueForCareer(state.career);
   const status = getSquadStatus(state.career.coachTrust);
-  const seq = buildMatchSequenceForCareer(state.career, fixture.opponent);
+  const seq = buildMatchSequenceForCareer(state.career, fixture.opponent).map((step) => ({
+    ...step,
+    venue
+  }));
 
   state.match = {
     kind: 'league',
+    venue,
     fixture,
     homeCode: fixture.home.code,
     awayCode: fixture.away.code,
@@ -353,7 +477,7 @@ function startLeagueMatch() {
     scoutInterest: state.career.coachTrust,
     momentIndex: 0,
     sequence: seq,
-    stats: { goals: 0, assists: 0, tackles: 0, golacos: 0 },
+    stats: { goals: 0, assists: 0, tackles: 0, golacos: 0, buildups: 0 },
     inPlay: false
   };
 
@@ -367,18 +491,16 @@ function startLeagueMatch() {
   $('briefing-title').textContent = `${fixture.home.name} × ${fixture.away.name}`;
   $('hud-meter-label').textContent = 'Técnico';
   $('briefing-quote').textContent = status.id === 'bench'
-    ? '“Você começa no banco hoje, mas vai entrar no 2º tempo. Aproveite cada toque!”'
-    : status.id === 'rotation'
-      ? '“Fica ligado no aquecimento: você entra no intervalo para mudar o jogo.”'
-      : '“Camisa de titular na sua mão! Pressiona, cria jogadas e decide!”';
-
+    ? '“Você entra no 2º tempo hoje. Jogue pro time, ache o passe livre e decida!”'
+    : '“Lembre-se: futebol é coletivo! Clique nos companheiros para tabelar e marque quando surgir a brecha.”';
   $('briefing-goals').innerHTML = `
     <li><span>Status na partida</span><span class="goal-status done">${status.label}</span></li>
-    <li><span>Lances decisivos</span><span class="goal-status pending">${seq.length} lances</span></li>
+    <li><span>Lances decisivos</span><span class="goal-status pending">${seq.length} jogadas</span></li>
     <li><span>Energia inicial</span><span class="goal-status done">${Math.round(state.career.energy)}%</span></li>
   `;
 
   updateMatchHud();
+  engine?.setVenue(venue);
   applyHeroBannerForCareer(state.career, false);
   engine?.setPlayerConfig(state.player);
   engine?.setMatchEnergy(state.career.energy);
@@ -392,14 +514,15 @@ function startSelecaoMatch() {
     showToast('Nenhuma partida da Seleção pendente no momento.');
     return;
   }
-
   const seq = buildSelecaoMatchSequence(state.career, fixture.opponent).map((step) => ({
     ...step,
+    venue: 'stadium',
     oppKit: fixture.opponent.kit
   }));
 
   state.match = {
     kind: 'selecao',
+    venue: 'stadium',
     fixture,
     homeCode: 'BRA',
     awayCode: fixture.opponent.code,
@@ -412,10 +535,9 @@ function startSelecaoMatch() {
     scoutInterest: 85,
     momentIndex: 0,
     sequence: seq,
-    stats: { goals: 0, assists: 0, tackles: 0, golacos: 0 },
+    stats: { goals: 0, assists: 0, tackles: 0, golacos: 0, buildups: 0 },
     inPlay: false
   };
-
   state.mode = 'match';
   state.player = buildCareerPlayerConfig(state.career, SELECAO_KIT);
   setActiveScreen('match');
@@ -425,15 +547,14 @@ function startSelecaoMatch() {
   $('briefing-role').textContent = `Seleção Brasileira · ${fixture.label}`;
   $('briefing-title').textContent = `Brasil × ${fixture.opponent.name}`;
   $('hud-meter-label').textContent = 'Nação';
-  $('briefing-quote').textContent = '“Você veste a Amarelinha hoje! O Brasil inteiro confia no seu talento no mata-mata.”';
-
+  $('briefing-quote').textContent = '“A Amarelinha pesa — troque passes com classe e traga a taça para o Brasil!”';
   $('briefing-goals').innerHTML = `
     <li><span>Competição</span><span class="goal-status done">Copa das Nações</span></li>
-    <li><span>Adversário</span><span class="goal-status pending">${fixture.opponent.name} (${fixture.opponent.strength})</span></li>
-    <li><span>Lances decisivos</span><span class="goal-status done">${seq.length} lances</span></li>
+    <li><span>Adversário</span><span class="goal-status pending">${fixture.opponent.name}</span></li>
+    <li><span>Lances</span><span class="goal-status done">${seq.length} jogadas</span></li>
   `;
-
   updateMatchHud();
+  engine?.setVenue('stadium');
   applyHeroBannerForCareer(state.career, true);
   engine?.setPlayerConfig(state.player);
   engine?.setMatchEnergy(100);
@@ -456,6 +577,7 @@ function updateMatchHud() {
 
 function appendLog(minute, text, isEvent = false) {
   const log = $('narration-log');
+  if (!log) return;
   const div = document.createElement('div');
   div.className = `log-line${isEvent ? ' event' : ''}`;
   div.innerHTML = `<strong>${String(minute).padStart(2, '0')}'</strong><span>${text}</span>`;
@@ -466,42 +588,47 @@ function appendLog(minute, text, isEvent = false) {
 function kickoffMatch() {
   audio.unlock();
   audio.playWhistle('short');
-  audio.setCrowdTension(0.32);
+  audio.setCrowdTension(0.34);
   $('panel-briefing').classList.add('hidden');
   $('panel-narration').classList.remove('hidden');
   $('narration-log').innerHTML = '';
-  const intro = state.match?.kind === 'selecao'
-    ? `Hino cantado! Bola rolando para Brasil × ${state.match.awayCode}!`
-    : state.match?.kind === 'league'
-      ? `Bola rolando para ${state.match.homeCode} × ${state.match.awayCode}!`
-      : 'Apito inicial! A peneira começou sob os olhos de Seu Valdir.';
+  const intro = state.match?.kind === 'street'
+    ? 'Bola no asfalto! Começa o desafio na Vila Esperança!'
+    : state.match?.kind === 'terrao'
+      ? 'Apita o juiz no Terrão São Jorge! Seu Valdir está observando!'
+      : state.match?.kind === 'selecao'
+        ? `Hino cantado! Bola rolando para Brasil × ${state.match.awayCode}!`
+        : `Bola rolando para ${state.match.homeCode} × ${state.match.awayCode}!`;
   appendLog(state.match?.clock || 0, intro, true);
   resumeNarration();
+}
+
+function endCurrentMatch() {
+  const m = state.match;
+  if (!m) return;
+  if (m.kind === 'street') finishStreetMatch();
+  else if (m.kind === 'terrao') finishTerraoVerdict();
+  else if (m.kind === 'selecao') finishSelecaoMatch();
+  else finishLeagueMatch();
 }
 
 function resumeNarration() {
   clearInterval(state.narrationTimer);
   const m = state.match;
   if (!m) return;
-
   if (m.momentIndex >= m.sequence.length) {
     $('narration-status').textContent = 'Minutos finais…';
-    $('btn-fast-moment').textContent = 'Encerrar Partida (90\')';
-    const endMatch = () => {
-      if (m.kind === 'selecao') finishSelecaoMatch();
-      else if (m.kind === 'league') finishLeagueMatch();
-      else finishPeneira();
-    };
-    $('btn-fast-moment').onclick = endMatch;
+    $('btn-fast-moment').textContent = "Encerrar Partida (90')";
+    $('btn-fast-moment').onclick = endCurrentMatch;
     state.narrationTimer = setInterval(() => {
       if (m.clock >= 90) {
         clearInterval(state.narrationTimer);
-        endMatch();
+        endCurrentMatch();
         return;
       }
       m.clock = Math.min(90, m.clock + 2);
       updateMatchHud();
-    }, 320);
+    }, 300);
     return;
   }
 
@@ -509,19 +636,17 @@ function resumeNarration() {
   $('narration-status').textContent = 'Rolando a bola…';
   $('btn-fast-moment').textContent = `Ir para lance (${nextMoment.minute}')`;
   $('btn-fast-moment').onclick = () => triggerMoment(nextMoment);
-
   state.narrationTimer = setInterval(() => {
     m.clock = Math.min(nextMoment.minute, m.clock + 2);
     if (m.clock % 8 === 0 && m.clock < nextMoment.minute) {
-      const filler = NARRATION_FILLERS[Math.floor(Math.random() * NARRATION_FILLERS.length)];
-      appendLog(m.clock, filler, false);
+      appendLog(m.clock, NARRATION_FILLERS[Math.floor(Math.random() * NARRATION_FILLERS.length)], false);
     }
     updateMatchHud();
     if (m.clock >= nextMoment.minute) {
       clearInterval(state.narrationTimer);
       triggerMoment(nextMoment);
     }
-  }, 420);
+  }, 400);
 }
 
 function triggerMoment(moment) {
@@ -533,22 +658,21 @@ function triggerMoment(moment) {
   updateMatchHud();
 
   $('panel-narration').classList.add('hidden');
-  $('hud-play').classList.remove('hidden');
-  $('hud-play').classList.remove('training-active');
+  $('hud-play').classList.remove('hidden', 'training-active');
   $('training-toolbar').classList.add('hidden');
   $('play-banner').classList.add('hidden');
   $('play-retry-row').classList.add('hidden');
   $('play-telemetry').classList.add('hidden');
 
   const typeLabels = {
-    shot: 'FINALIZAÇÃO',
-    dribble: 'DRIBLE & ATAQUE',
+    attack: 'ATAQUE COMBINADO',
+    buildup: 'SAÍDA DE PRESSÃO',
+    playmaker: 'ASSISTÊNCIA',
     freekick: 'FALTA',
     penalty: 'PÊNALTI',
-    pass: 'PASSE',
     tackle: 'DESARME 1x1'
   };
-  $('play-type-badge').textContent = typeLabels[moment.type] || 'LANCE';
+  $('play-type-badge').textContent = typeLabels[moment.type] || 'JOGADA';
   $('play-context-text').textContent = `${m.contextLabel} · ${moment.minute}'`;
   $('play-instruction').textContent = getPlayInstruction(moment.type);
 
@@ -564,20 +688,15 @@ function handleKickTelemetry({ speedKmh, curvePct }) {
 }
 
 function handlePlayResult(res) {
-  $('carry-controls').classList.add('hidden');
   const banner = $('play-banner');
   banner.className = `play-banner ${res.variant || 'miss'}`;
   $('banner-title').textContent = res.title;
   $('banner-sub').textContent = res.subtitle;
   banner.classList.remove('hidden');
 
-  if (res.variant === 'golaco' || res.variant === 'success') {
-    hapticGoal();
-  } else {
-    hapticImpact('heavy');
-  }
+  if (res.variant === 'golaco' || res.variant === 'success') hapticGoal();
+  else hapticImpact('heavy');
 
-  // Training free play
   if (state.mode === 'training') {
     $('play-retry-row').classList.remove('hidden');
     $('btn-play-continue').textContent = 'Novo Lance';
@@ -585,12 +704,10 @@ function handlePlayResult(res) {
     return;
   }
 
-  // Stage 2: 3-rep Interactive 3D Drill!
   if (state.mode === 'drill' && state.drill) {
     const isHit = res.variant === 'success' || res.variant === 'golaco' || Boolean(res.assistCredited);
     if (isHit) state.drill.hits += 1;
     state.drill.rep += 1;
-
     $('play-retry-row').classList.remove('hidden');
     if (state.drill.rep < state.drill.maxReps) {
       $('btn-play-continue').textContent = `Próxima Repetição (${state.drill.rep + 1}/${state.drill.maxReps})`;
@@ -620,21 +737,24 @@ function handlePlayResult(res) {
   const addPlayerGoal = () => { if (isPlayerHome) m.scoreHome += 1; else m.scoreAway += 1; };
   const addOppGoal = () => { if (isPlayerHome) m.scoreAway += 1; else m.scoreHome += 1; };
 
-  if (res.assistCredited) {
-    m.stats.assists += 1;
-  }
-
   if (res.outcome === 'goal' || res.outcome === 'golaco') {
     m.stats.goals += 1;
     addPlayerGoal();
     if (res.outcome === 'golaco') m.stats.golacos += 1;
-  } else if (res.outcome === 'assist') {
+  } else if (res.outcome === 'assist_goal') {
     m.stats.assists += 1;
-    if (Math.random() < 0.72) addPlayerGoal();
+    addPlayerGoal();
+  } else if (res.outcome === 'team_goal') {
+    addPlayerGoal();
+  } else if (res.outcome === 'buildup') {
+    m.stats.buildups = (m.stats.buildups || 0) + 1;
   } else if (res.outcome === 'tackle') {
     m.stats.tackles += 1;
-  } else if (res.outcome === 'dribbled' || res.outcome === 'foul' || res.outcome === 'dispossessed') {
-    if (Math.random() < 0.32) addOppGoal();
+  } else if (res.outcome === 'dribbled' || res.outcome === 'foul') {
+    if (Math.random() < 0.3) addOppGoal();
+  }
+  if (res.assistCredited && res.outcome !== 'assist_goal') {
+    m.stats.assists += 1;
   }
 
   updateMatchHud();
@@ -642,11 +762,7 @@ function handlePlayResult(res) {
 
   $('play-retry-row').classList.remove('hidden');
   $('btn-play-continue').textContent = m.momentIndex >= m.sequence.length
-    ? (m.kind === 'selecao'
-        ? 'Ver Resumo da Seleção'
-        : m.kind === 'league'
-          ? 'Ver Resumo do Jogo'
-          : 'Ver Relatório do Olheiro')
+    ? (m.kind === 'street' ? 'Concluir Capítulo 1' : m.kind === 'terrao' ? 'Ver Veredito do Olheiro' : 'Ver Resumo da Partida')
     : 'Continuar Partida';
   $('btn-play-continue').onclick = () => {
     $('hud-play').classList.add('hidden');
@@ -654,23 +770,52 @@ function handlePlayResult(res) {
     $('play-retry-row').classList.add('hidden');
     $('play-telemetry').classList.add('hidden');
     if (m.momentIndex >= m.sequence.length) {
-      if (m.kind === 'selecao') finishSelecaoMatch();
-      else if (m.kind === 'league') finishLeagueMatch();
-      else finishPeneira();
+      endCurrentMatch();
     } else {
       $('panel-narration').classList.remove('hidden');
       engine?.setMode('matchIdle');
-      audio.setCrowdTension(0.3);
+      audio.setCrowdTension(0.32);
       resumeNarration();
     }
   };
 }
 
-function finishPeneira() {
+function finishStreetMatch() {
   clearInterval(state.narrationTimer);
   audio.playWhistle('fulltime');
-  audio.setCrowdTension(0.32);
+  const m = state.match;
+  state.mode = 'matchSummary';
+  setActiveScreen('matchSummary');
+  engine?.setMode('title');
+  $('summary-round-label').textContent = 'Capítulo 1 · Futebol de Rua Concluído';
+  $('summary-headline').textContent = 'Lenda da Rua!';
+  $('summary-rating').textContent = m.rating.toFixed(1);
+  $('summary-scoreboard').textContent = `RUA ${m.scoreHome} × ${m.scoreAway} VIZ`;
+  $('summary-stats').innerHTML = `
+    <div class="stat-cell"><span>Gols</span><strong>${m.stats.goals}</strong></div>
+    <div class="stat-cell"><span>Assists</span><strong>${m.stats.assists}</strong></div>
+    <div class="stat-cell"><span>Construção</span><strong>${m.stats.buildups || 0}</strong></div>
+    <div class="stat-cell"><span>Moral</span><strong>${Math.round(m.scoutInterest)}%</strong></div>
+  `;
+  $('summary-notes').innerHTML = `
+    <li><span>A rua inteira aplaudiu suas tabelas e passes de primeira!</span><span class="goal-status done">OK</span></li>
+    <li><span>Tio Zeca te chamou para jogar a Copa do Terrão São Jorge.</span><span class="goal-status done">CAP. 2</span></li>
+  `;
+  const btn = $('btn-summary-back-hub');
+  btn.textContent = 'Ir para o Terrão (Cap. 2)';
+  btn.onclick = () => {
+    engine?.setVenue('terrao');
+    openStoryModal(INTRO_EPISODES.intro_terrao, false, (idx, choice) => {
+      if (choice.trait) state.seedStory.traits[choice.trait] = (state.seedStory.traits[choice.trait] || 0) + 10;
+      state.seedStory.journal.push(`Terrão São Jorge: ${choice.label}`);
+      startTerraoIntroMatch();
+    });
+  };
+}
 
+function finishTerraoVerdict() {
+  clearInterval(state.narrationTimer);
+  audio.playWhistle('fulltime');
   const m = state.match;
   const verdict = buildScoutVerdict(state.player.position, m.stats, m.rating, m.scoutInterest);
   state.mode = 'verdict';
@@ -681,19 +826,14 @@ function finishPeneira() {
   $('verdict-headline').textContent = verdict.headline;
   $('verdict-rating').textContent = m.rating.toFixed(1);
   $('verdict-quote').textContent = verdict.quote;
-
   $('verdict-stats').innerHTML = `
     <div class="stat-cell"><span>Gols</span><strong>${m.stats.goals}</strong></div>
     <div class="stat-cell"><span>Assists</span><strong>${m.stats.assists}</strong></div>
     <div class="stat-cell"><span>Desarmes</span><strong>${m.stats.tackles}</strong></div>
     <div class="stat-cell"><span>Olheiro</span><strong>${Math.round(m.scoutInterest)}%</strong></div>
   `;
-
   $('verdict-goals').innerHTML = verdict.goalChecks
-    .map((g) => {
-      const displayVal = g.stat === 'rating' ? g.current.toFixed(1) : g.current;
-      return `<li><span>${g.label}</span><span class="goal-status ${g.achieved ? 'done' : 'missed'}">${g.achieved ? '✓ ' : ''}${displayVal}/${g.target}</span></li>`;
-    })
+    .map((g) => `<li><span>${g.label}</span><span class="goal-status ${g.achieved ? 'done' : 'missed'}">${g.achieved ? '✓ ' : ''}${g.stat === 'rating' ? g.current.toFixed(1) : g.current}/${g.target}</span></li>`)
     .join('');
 
   const offersList = $('offers-list');
@@ -709,22 +849,23 @@ function finishPeneira() {
       <button type="button" class="btn btn-primary offer-sign-btn">Assinar</button>
     `;
     const input = row.querySelector('.offer-name-input');
-    const btn = row.querySelector('.offer-sign-btn');
-    btn.addEventListener('click', () => {
+    row.querySelector('.offer-sign-btn').addEventListener('click', () => {
       const chosenName = input.value.trim() || offer.name;
       const careerData = ensureCareerInitialized({
-        player: { ...state.player },
+        player: { ...state.player, customKit: null },
         club: { ...offer, name: chosenName },
         stage: 'base-sub20',
+        seedStory: state.seedStory,
         peneiraStats: { ...m.stats, rating: Number(m.rating.toFixed(1)), scoutInterest: Math.round(m.scoutInterest) },
         energy: 100
       });
       requestMarketOffers(careerData, 'all');
+      checkAndUnlockStoryEpisodes(careerData);
       state.career = careerData;
       saveCareer(careerData);
       refreshTitleSaveStrip();
       hapticGoal();
-      showToast(`Bem-vindo ao ${chosenName}!`);
+      showToast(`Bem-vindo à Base do ${chosenName}!`);
       openCareerHub('agenda');
     });
     offersList.appendChild(row);
@@ -734,8 +875,6 @@ function finishPeneira() {
 function finishLeagueMatch() {
   clearInterval(state.narrationTimer);
   audio.playWhistle('fulltime');
-  audio.setCrowdTension(0.32);
-
   const m = state.match;
   const result = recordMatchAndAdvance(state.career, {
     scoreHome: m.scoreHome,
@@ -748,12 +887,10 @@ function finishLeagueMatch() {
   });
   saveCareer(state.career);
   refreshTitleSaveStrip();
-
   state.mode = 'matchSummary';
   setActiveScreen('matchSummary');
   engine?.setHeroBanner(null);
   engine?.setMode('title');
-
   $('summary-round-label').textContent = `${m.contextLabel} · Fim de Jogo`;
   $('summary-headline').textContent = result.headline;
   $('summary-rating').textContent = m.rating.toFixed(1);
@@ -764,18 +901,16 @@ function finishLeagueMatch() {
     <div class="stat-cell"><span>Saldo</span><strong>+${formatMoneyBRL(result.payout?.total || 0).replace('R$ ', '')}</strong></div>
     <div class="stat-cell"><span>Técnico</span><strong>${result.trustDelta >= 0 ? '+' : ''}${result.trustDelta}</strong></div>
   `;
-
-  const notes = result.notes.length
-    ? result.notes
-    : ['Mais uma rodada disputada. Descanse e prepare os treinos da semana!'];
+  const notes = result.notes.length ? result.notes : ['Mais uma rodada disputada!'];
   $('summary-notes').innerHTML = notes.map((n) => `<li><span>${n}</span><span class="goal-status done">OK</span></li>`).join('');
+  const btn = $('btn-summary-back-hub');
+  btn.textContent = 'Voltar à Central da Carreira';
+  btn.onclick = () => openCareerHub('agenda');
 }
 
 function finishSelecaoMatch() {
   clearInterval(state.narrationTimer);
   audio.playWhistle('fulltime');
-  audio.setCrowdTension(0.36);
-
   const m = state.match;
   const result = recordSelecaoMatch(state.career, {
     scoreHome: m.scoreHome,
@@ -788,12 +923,10 @@ function finishSelecaoMatch() {
   });
   saveCareer(state.career);
   refreshTitleSaveStrip();
-
   state.mode = 'matchSummary';
   setActiveScreen('matchSummary');
   engine?.setHeroBanner(null);
   engine?.setMode('title');
-
   $('summary-round-label').textContent = `${m.contextLabel} · Seleção Brasileira`;
   $('summary-headline').textContent = result.headline;
   $('summary-rating').textContent = m.rating.toFixed(1);
@@ -804,19 +937,21 @@ function finishSelecaoMatch() {
     <div class="stat-cell"><span>Desarmes</span><strong>${m.stats.tackles}</strong></div>
     <div class="stat-cell"><span>Jogos BR</span><strong>${state.career.nationalTeam.caps}</strong></div>
   `;
-
   $('summary-notes').innerHTML = result.notes.map((n) => `<li><span>${n}</span><span class="goal-status done">OK</span></li>`).join('');
+  const btn = $('btn-summary-back-hub');
+  btn.textContent = 'Voltar à Central da Carreira';
+  btn.onclick = () => openCareerHub('agenda');
 }
 
-/* === Career Hub (Etapas 2 & 3) === */
+/* === Career Hub (6 tabs: Jornada, Treinos, Casa 3D, Mercado, Loja, Clube) === */
 function setCareerTab(tabName) {
   const map = {
     agenda: 'ctab-agenda',
     train: 'ctab-train',
+    life: 'ctab-life',
     market: 'ctab-market',
     shop: 'ctab-shop',
-    coach: 'ctab-coach',
-    table: 'ctab-table'
+    coach: 'ctab-coach'
   };
   Object.entries(map).forEach(([k, id]) => {
     const btn = $(id);
@@ -826,18 +961,209 @@ function setCareerTab(tabName) {
     btn.setAttribute('aria-selected', String(active));
     $(`cpanel-${k}`)?.classList.toggle('active', active);
   });
+
+  const isHouse = tabName === 'life';
+  $('screen-career').classList.toggle('house-view-active', isHouse);
+  $('house-3d-viewport').classList.toggle('hidden', !isHouse);
+
+  if (isHouse && state.career) {
+    renderLifestylePanel();
+    engine?.setHouseDiorama(state.career.lifestyle, state.career.trophies?.length || 0);
+    engine?.setMode('house');
+  } else if (state.mode === 'career' && state.career) {
+    engine?.setVenue(getVenueForCareer(state.career));
+    engine?.setMode('title');
+  }
+}
+
+function renderLifestylePanel() {
+  const c = state.career;
+  if (!c) return;
+  const ls = c.lifestyle;
+  const b = getLifestyleBonuses(c);
+  $('house-level-badge').textContent = `Nível ${b.level} · ${b.title}`;
+  $('life-bonus-energy').textContent = `+${b.dailyEnergyBonus}`;
+  $('life-bonus-xp').textContent = `×${b.trainXpMult.toFixed(2)}`;
+  $('life-bonus-sponsor').textContent = `×${b.sponsorMult.toFixed(2)}`;
+
+  document.querySelectorAll('.life-cat-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.lifeCat === state.lifeCategory);
+  });
+
+  const colorsRow = $('life-car-colors-row');
+  const list = $('lifestyle-items-list');
+  list.innerHTML = '';
+
+  if (state.lifeCategory === 'cars') {
+    colorsRow.classList.remove('hidden');
+    buildSwatches('life-car-colors-row', CAR_COLORS, ls.carColor, (hex) => {
+      paintSelectedCar(c, hex);
+      saveCareer(c);
+      engine?.setHouseDiorama(c.lifestyle, c.trophies?.length || 0);
+      showToast('Pintura atualizada na garagem 3D!');
+    });
+    CARS_CATALOG.forEach((car) => {
+      const owned = ls.ownedCars.includes(car.id);
+      const active = ls.carId === car.id;
+      const row = document.createElement('div');
+      row.className = `boot-row${active ? ' active' : ''}`;
+      row.innerHTML = `
+        <div class="boot-info">
+          <strong>${car.name}</strong>
+          <span>${car.desc}</span>
+          <div class="boot-bonus-tags"><span class="boot-bonus-tag">Prestígio +${car.prestige}</span></div>
+        </div>
+        <div class="shop-action-col">
+          <span class="shop-price-tag">${owned ? (active ? 'Garagem' : 'Seu') : formatMoneyBRL(car.price)}</span>
+          <button type="button" class="btn ${active ? 'btn-secondary' : owned ? 'btn-gold' : 'btn-primary'} btn-mini" ${active ? 'disabled' : ''}>${active ? 'Em Uso' : owned ? 'Usar' : 'Comprar'}</button>
+        </div>
+      `;
+      row.querySelector('button').addEventListener('click', () => {
+        const res = buyOrSelectCar(c, car.id);
+        if (res.ok) {
+          saveCareer(c);
+          engine?.setHouseDiorama(c.lifestyle, c.trophies?.length || 0);
+          renderCareerHub();
+          renderLifestylePanel();
+        }
+        showToast(res.message);
+      });
+      list.appendChild(row);
+    });
+    return;
+  }
+
+  colorsRow.classList.add('hidden');
+
+  if (state.lifeCategory === 'homes') {
+    HOMES_CATALOG.forEach((home) => {
+      const owned = ls.ownedHomes.includes(home.id);
+      const active = ls.homeId === home.id;
+      const row = document.createElement('div');
+      row.className = `boot-row${active ? ' active' : ''}`;
+      row.innerHTML = `
+        <div class="boot-info">
+          <strong>${home.name}</strong>
+          <span>${home.desc}</span>
+          <div class="boot-bonus-tags">
+            <span class="boot-bonus-tag">Energia +${home.energyBonus}/dia</span>
+            <span class="boot-bonus-tag">Conforto ${home.comfort}</span>
+            <span class="boot-bonus-tag">Prestígio ${home.prestige}</span>
+          </div>
+        </div>
+        <div class="shop-action-col">
+          <span class="shop-price-tag">${owned ? (active ? 'Morando' : 'Seu') : formatMoneyBRL(home.price)}</span>
+          <button type="button" class="btn ${active ? 'btn-secondary' : owned ? 'btn-gold' : 'btn-primary'} btn-mini" ${active ? 'disabled' : ''}>${active ? 'Atual' : owned ? 'Mudar' : 'Comprar'}</button>
+        </div>
+      `;
+      row.querySelector('button').addEventListener('click', () => {
+        const res = buyOrSelectHome(c, home.id);
+        if (res.ok) {
+          saveCareer(c);
+          engine?.setHouseDiorama(c.lifestyle, c.trophies?.length || 0);
+          renderCareerHub();
+          renderLifestylePanel();
+        }
+        showToast(res.message);
+      });
+      list.appendChild(row);
+    });
+    return;
+  }
+
+  if (state.lifeCategory === 'family') {
+    const used = ls.activityWeek === (c.calendar?.week || 1);
+    const actions = [
+      { id: 'family_dinner', title: 'Jantar com Dona Helena', cost: 300, desc: 'Recupera +10 Energia e +8 Bem-Estar Familiar (1x/sem).' },
+      { id: 'team_bbq', title: 'Churrasco com o Elenco', cost: 900, desc: 'Aumenta +8 Moral do Elenco e +4 Confiança do Técnico (1x/sem).' }
+    ];
+    const infoCard = document.createElement('div');
+    infoCard.className = 'contract-meta-cell';
+    infoCard.innerHTML = `<span>Bem-estar da Família</span><strong>${b.familyJoy}% · Nível ${b.level} (${b.title})</strong>`;
+    list.appendChild(infoCard);
+    actions.forEach((a) => {
+      const row = document.createElement('div');
+      row.className = 'boot-row';
+      row.innerHTML = `
+        <div class="boot-info">
+          <strong>${a.title}</strong>
+          <span>${a.desc}</span>
+        </div>
+        <div class="shop-action-col">
+          <span class="shop-price-tag">${formatMoneyBRL(a.cost)}</span>
+          <button type="button" class="btn btn-primary btn-mini" ${used ? 'disabled' : ''}>${used ? 'Feito' : 'Fazer'}</button>
+        </div>
+      `;
+      row.querySelector('button').addEventListener('click', () => {
+        const res = doFamilyLifestyleAction(c, a.id);
+        if (res.ok) {
+          saveCareer(c);
+          renderCareerHub();
+          renderLifestylePanel();
+        }
+        showToast(res.message);
+      });
+      list.appendChild(row);
+    });
+    return;
+  }
+
+  // Default: 'furniture' grouped by room slots
+  FURNITURE_SLOTS.forEach((slot) => {
+    const hdr = document.createElement('div');
+    hdr.className = 'offers-head';
+    hdr.style.marginTop = '4px';
+    hdr.innerHTML = `<h3>${slot.label}</h3><span>3D ao vivo</span>`;
+    list.appendChild(hdr);
+    FURNITURE_CATALOG.filter((f) => f.slot === slot.id).forEach((item) => {
+      const owned = ls.ownedFurniture.includes(item.id);
+      const eq = ls.equippedFurniture[item.slot] === item.id;
+      const tags = [];
+      if (item.energyBonus > 0) tags.push(`+${item.energyBonus} Energia/d`);
+      if (item.trainXpPct > 0) tags.push(`+${item.trainXpPct}% XP`);
+      if (item.prestige > 0) tags.push(`+${item.prestige} Prest.`);
+      if (item.familyBonus > 0) tags.push(`+${item.familyBonus} Família`);
+      const row = document.createElement('div');
+      row.className = `boot-row${eq ? ' active' : ''}`;
+      row.innerHTML = `
+        <div class="boot-info">
+          <strong>${item.name}</strong>
+          <span>${item.desc}</span>
+          <div class="boot-bonus-tags">${tags.map((t) => `<span class="boot-bonus-tag">${t}</span>`).join('')}</div>
+        </div>
+        <div class="shop-action-col">
+          <span class="shop-price-tag">${owned ? (eq ? 'Na casa' : 'Seu') : formatMoneyBRL(item.price)}</span>
+          <button type="button" class="btn ${eq ? 'btn-secondary' : owned ? 'btn-gold' : 'btn-primary'} btn-mini" ${eq ? 'disabled' : ''}>${eq ? 'Mobiliado' : owned ? 'Colocar' : 'Comprar'}</button>
+        </div>
+      `;
+      row.querySelector('button').addEventListener('click', () => {
+        const res = buyOrEquipFurniture(c, item.id);
+        if (res.ok) {
+          saveCareer(c);
+          engine?.setHouseDiorama(c.lifestyle, c.trophies?.length || 0);
+          renderCareerHub();
+          renderLifestylePanel();
+        }
+        showToast(res.message);
+      });
+      list.appendChild(row);
+    });
+  });
 }
 
 function renderCareerHub() {
   const c = state.career;
   if (!c) return;
   ensureCareerInitialized(c);
+  checkAndUnlockStoryEpisodes(c);
   const ovr = getEffectiveCareerOvr(c);
   const effectiveAttrs = getEffectiveAttrs(c.attrs, c.equippedBootId);
-  const equippedBoot = getBootById(c.equippedBootId);
   const idol = getIdolatryTier(c.fanSupport);
+  const lifeB = getLifestyleBonuses(c);
   const activeSponsor = getSponsorById(c.sponsorId);
   const selecaoFx = getNextSelecaoFixture(c);
+  const ch = getCurrentChapter(c);
+  const pendingEp = getPendingStoryEpisode(c);
   const dayName = DAYS_OF_WEEK[c.calendar.dayIndex] || 'Segunda';
   const div = DIVISIONS[c.season.divisionId] || DIVISIONS.sub20;
   const status = getSquadStatus(c.coachTrust);
@@ -850,15 +1176,17 @@ function renderCareerHub() {
   $('career-energy-val').textContent = `${Math.round(c.energy)}%`;
   $('career-wallet-val').textContent = formatMoneyBRL(c.wallet);
 
-  // Agenda
-  const selecaoAgendaCard = $('selecao-agenda-card');
-  if (selecaoFx) {
-    selecaoAgendaCard.classList.remove('hidden');
-    $('selecao-agenda-label').textContent = `${selecaoFx.label}: BRA × ${selecaoFx.opponent.code}`;
-  } else {
-    selecaoAgendaCard.classList.add('hidden');
-  }
+  // Story chapter card on Jornada
+  $('story-chapter-badge').textContent = `Cap. ${ch.num}`;
+  $('story-chapter-title').textContent = ch.title;
+  $('story-chapter-desc').textContent = ch.desc;
+  $('btn-open-episode').classList.toggle('hidden', !pendingEp);
 
+  // Agenda
+  $('selecao-agenda-card').classList.toggle('hidden', !selecaoFx);
+  if (selecaoFx) {
+    $('selecao-agenda-label').textContent = `${selecaoFx.label}: BRA × ${selecaoFx.opponent.code}`;
+  }
   $('career-div-badge').textContent = div.shortName;
   if (fixture) {
     $('career-fixture-label').textContent = fixture.label;
@@ -866,6 +1194,7 @@ function renderCareerHub() {
     $('fx-away-name').textContent = fixture.away.name;
     $('btn-go-match').classList.remove('hidden');
     $('btn-rest-day').disabled = c.calendar.dayIndex >= 6;
+    $('btn-rest-day').textContent = `Descansar 1 Dia (+${22 + lifeB.dailyEnergyBonus} Energia)`;
     $('btn-rest-day').classList.remove('hidden');
     $('btn-next-season').classList.add('hidden');
   } else {
@@ -880,10 +1209,8 @@ function renderCareerHub() {
   $('career-last-res').textContent = c.season.lastResult
     ? `Último: ${c.season.lastResult.homeCode} ${c.season.lastResult.scoreHome}×${c.season.lastResult.scoreAway} ${c.season.lastResult.awayCode}`
     : 'Estreia na liga';
-
   $('career-energy-text').textContent = `${Math.round(c.energy)}/100`;
   $('career-energy-bar').style.width = `${Math.max(0, Math.min(100, c.energy))}%`;
-
   const avgRating = c.season.stats.ratings.length
     ? (c.season.stats.ratings.reduce((a, b) => a + b, 0) / c.season.stats.ratings.length).toFixed(1)
     : '—';
@@ -909,10 +1236,7 @@ function renderCareerHub() {
     row.className = 'train-row';
     row.innerHTML = `
       <div class="train-row-top">
-        <div class="train-row-title">
-          <strong>${meta.label}</strong>
-          <span>${meta.code} · XP ${xp}/100</span>
-        </div>
+        <div class="train-row-title"><strong>${meta.label}</strong><span>${meta.code} · XP ${xp}/100</span></div>
         <strong class="train-row-val">${valText}</strong>
       </div>
       <div class="meter-track"><div class="meter-fill energy" style="width:${xp}%"></div></div>
@@ -927,13 +1251,11 @@ function renderCareerHub() {
       renderCareerHub();
       showToast(res.message);
     });
-    row.querySelector(`[data-drill-train="${key}"]`).addEventListener('click', () => {
-      startInteractiveDrill(key);
-    });
+    row.querySelector(`[data-drill-train="${key}"]`).addEventListener('click', () => startInteractiveDrill(key));
     trainList.appendChild(row);
   });
 
-  // Mercado (Etapa 3)
+  // Mercado
   const ct = c.contract;
   $('contract-role-badge').textContent = ct.isLoan ? 'Empréstimo' : `${ct.seasonsLeft} temp.`;
   $('contract-summary').innerHTML = `
@@ -945,13 +1267,11 @@ function renderCareerHub() {
   $('contract-cooldown-note').textContent = ct.cooldownWeeks > 0
     ? `Diretor Rodrigo aguarda ${ct.cooldownWeeks} semana(s) para nova renegociação.`
     : 'Janela aberta para renegociar salário e luvas com o Diretor Rodrigo.';
-  document.querySelectorAll('[data-negotiate]').forEach((btn) => {
-    btn.disabled = ct.cooldownWeeks > 0;
-  });
+  document.querySelectorAll('[data-negotiate]').forEach((btn) => { btn.disabled = ct.cooldownWeeks > 0; });
 
   const marketList = $('market-offers-list');
   marketList.innerHTML = '';
-  if (!c.marketOffers || c.marketOffers.length === 0) {
+  if (!c.marketOffers?.length) {
     marketList.innerHTML = '<p class="energy-tip">Toque em “Pedir Empréstimo” ou “Buscar Propostas” para abrir negociações.</p>';
   } else {
     c.marketOffers.forEach((offer, idx) => {
@@ -962,7 +1282,7 @@ function renderCareerHub() {
       row.innerHTML = `
         <div class="market-offer-top">
           <div class="market-offer-info">
-            <input class="offer-name-input" type="text" maxlength="26" value="${offer.clubName}" aria-label="Editar clube da proposta ${idx + 1}" />
+            <input class="offer-name-input" type="text" maxlength="26" value="${offer.clubName}" aria-label="Editar clube ${idx + 1}" />
             <div class="market-offer-meta">
               <span class="market-offer-badge ${badgeClass}">${offer.divisionShort} · ${offer.kind === 'loan' ? 'Empréstimo' : isEurope ? 'Europa' : 'Compra'}</span>
               <span>${formatMoneyBRL(offer.weeklySalary)}/sem · Luvas ${formatMoneyBRL(offer.signingBonus)}</span>
@@ -988,7 +1308,7 @@ function renderCareerHub() {
     });
   }
 
-  // Seleção Brasileira
+  // Seleção & Troféus
   const nt = c.nationalTeam;
   $('val-selecao').textContent = selecaoFx ? 'CONVOCADO!' : `${Math.round(nt.callUpScore)}%`;
   $('bar-selecao').style.width = `${selecaoFx ? 100 : Math.min(100, Math.round(nt.callUpScore))}%`;
@@ -998,38 +1318,24 @@ function renderCareerHub() {
     <div class="stat-cell"><span>Assists</span><strong>${nt.assists}</strong></div>
     <div class="stat-cell"><span>Copas</span><strong>${nt.titles}</strong></div>
   `;
-  const btnMarketSel = $('btn-market-selecao');
-  if (selecaoFx) {
-    $('selecao-market-status').textContent = `Convocado! Próximo duelo: Brasil × ${selecaoFx.opponent.name} (${selecaoFx.label}).`;
-    btnMarketSel.classList.remove('hidden');
-  } else {
-    $('selecao-market-status').textContent = 'Brilhe em campo, suba seu OVR e chegue à elite europeia para acelerar a convocação!';
-    btnMarketSel.classList.add('hidden');
-  }
-
-  // Galeria de Troféus
+  $('btn-market-selecao').classList.toggle('hidden', !selecaoFx);
+  $('selecao-market-status').textContent = selecaoFx
+    ? `Convocado! Próximo duelo: Brasil × ${selecaoFx.opponent.name} (${selecaoFx.label}).`
+    : 'Brilhe em campo, suba seu OVR e chegue à elite europeia para acelerar a convocação!';
   $('ballon-dor-count').textContent = `${c.careerTotals?.ballonDor || 0} Bola(s) de Ouro`;
-  const trophiesList = $('career-trophies-list');
-  if (!c.trophies || c.trophies.length === 0) {
-    trophiesList.innerHTML = '<p class="energy-tip">Vença ligas, a Copa das Nações ou conquiste a Bola de Ouro Superstar para preencher a sala.</p>';
-  } else {
-    trophiesList.innerHTML = c.trophies
-      .map((t) => `<span class="trophy-pill ${t.kind === 'ballonDor' ? 'ballon' : t.kind === 'world' ? 'world' : ''}">${t.kind === 'ballonDor' ? '★ ' : t.kind === 'world' ? 'BR ' : ''}${t.label}</span>`)
-      .join('');
-  }
+  $('career-trophies-list').innerHTML = c.trophies?.length
+    ? c.trophies.map((t) => `<span class="trophy-pill ${t.kind === 'ballonDor' ? 'ballon' : t.kind === 'world' ? 'world' : ''}">${t.kind === 'ballonDor' ? '★ ' : t.kind === 'world' ? 'BR ' : ''}${t.label}</span>`).join('')
+    : '<p class="energy-tip">Vença ligas, a Copa das Nações ou conquiste a Bola de Ouro para encher sua galeria 3D!</p>';
 
-  // Loja (Etapa 3)
+  // Loja
   $('shop-wallet-val').textContent = formatMoneyBRL(c.wallet);
   $('shop-sponsor-val').textContent = activeSponsor ? activeSponsor.name : 'Nenhum';
-  $('shop-image-mult').textContent = `Imagem ×${idol.imageMult.toFixed(2)}`;
-
+  $('shop-image-mult').textContent = `Imagem ×${(idol.imageMult * lifeB.sponsorMult).toFixed(2)}`;
   const sponsorsList = $('sponsors-list');
   sponsorsList.innerHTML = '';
   SPONSORS_CATALOG.forEach((sp) => {
     const isActive = c.sponsorId === sp.id;
-    const meetsOvr = ovr >= sp.minOvr;
-    const meetsFan = (c.fanSupport || 0) >= sp.minFan;
-    const eligible = meetsOvr && meetsFan;
+    const eligible = ovr >= sp.minOvr && (c.fanSupport || 0) >= sp.minFan;
     const row = document.createElement('div');
     row.className = `sponsor-row${isActive ? ' active' : ''}`;
     row.innerHTML = `
@@ -1044,34 +1350,24 @@ function renderCareerHub() {
     `;
     row.querySelector('button').addEventListener('click', () => {
       const res = signSponsor(c, sp.id, ovr);
-      if (res.ok) {
-        saveCareer(c);
-        renderCareerHub();
-        hapticImpact('medium');
-      }
+      if (res.ok) { saveCareer(c); renderCareerHub(); hapticImpact('medium'); }
       showToast(res.message);
     });
     sponsorsList.appendChild(row);
   });
-
   const bootsList = $('boots-list');
   bootsList.innerHTML = '';
   BOOTS_CATALOG.forEach((boot) => {
     const owned = c.ownedBoots.includes(boot.id);
     const equipped = c.equippedBootId === boot.id;
-    const bonusEntries = Object.entries(boot.bonuses || {});
-    const bonusHtml = bonusEntries.length
-      ? bonusEntries.map(([k, v]) => `<span class="boot-bonus-tag">${ATTR_META[k]?.code || k} +${v}</span>`).join('')
+    const bonusHtml = Object.entries(boot.bonuses || {}).length
+      ? Object.entries(boot.bonuses).map(([k, v]) => `<span class="boot-bonus-tag">${ATTR_META[k]?.code || k} +${v}</span>`).join('')
       : '<span class="boot-bonus-tag">Padrão</span>';
     const row = document.createElement('div');
     row.className = `boot-row${equipped ? ' active' : ''}`;
     row.innerHTML = `
       <span class="boot-swatch" style="background:linear-gradient(135deg, ${boot.color} 68%, ${boot.trim} 68%)"></span>
-      <div class="boot-info">
-        <strong>${boot.name}</strong>
-        <span>${boot.desc}</span>
-        <div class="boot-bonus-tags">${bonusHtml}</div>
-      </div>
+      <div class="boot-info"><strong>${boot.name}</strong><span>${boot.desc}</span><div class="boot-bonus-tags">${bonusHtml}</div></div>
       <div class="shop-action-col">
         <span class="shop-price-tag">${owned ? (equipped ? 'No pé' : 'Sua') : formatMoneyBRL(boot.price)}</span>
         <button type="button" class="btn ${equipped ? 'btn-secondary' : owned ? 'btn-gold' : 'btn-primary'} btn-mini" ${equipped ? 'disabled' : ''}>${equipped ? 'Equipada' : owned ? 'Equipar' : 'Comprar'}</button>
@@ -1092,7 +1388,7 @@ function renderCareerHub() {
     bootsList.appendChild(row);
   });
 
-  // Técnico & Idolatria
+  // Clube (Técnico & Torcida + Tabela)
   $('coach-reply-box').textContent = c.lastCoachReply;
   $('val-trust').textContent = `${Math.round(c.coachTrust)}%`;
   $('bar-trust').style.width = `${Math.round(c.coachTrust)}%`;
@@ -1102,33 +1398,23 @@ function renderCareerHub() {
   $('bar-fans').style.width = `${Math.round(c.fanSupport)}%`;
   $('val-idolatry-tier').textContent = idol.label;
   $('val-idolatry-mult').textContent = `Imagem ×${idol.imageMult.toFixed(2)}${idol.bannerPrefix ? ' · Faixa 3D!' : ''}`;
-
   $('coach-objectives').innerHTML = c.objectives
     .map((o) => `<li><span>${o.title}<br/><small style="color:var(--chalk-dim)">${o.desc}</small></span><span class="goal-status ${o.done ? 'done' : 'pending'}">${o.done ? '✓ ' : ''}${o.current}/${o.target}</span></li>`)
     .join('');
+  document.querySelectorAll('[data-talk]').forEach((btn) => { btn.disabled = c.coachTalkedThisWeek; });
 
-  document.querySelectorAll('[data-talk]').forEach((btn) => {
-    btn.disabled = c.coachTalkedThisWeek;
-  });
-
-  // Tabela
   $('table-div-title').textContent = `${c.season.divisionName} · ${c.calendar.year}`;
   const tbody = $('career-standings-body');
   tbody.innerHTML = '';
-  const sorted = getSortedStandings(c.season);
-  sorted.forEach((team, idx) => {
+  getSortedStandings(c.season).forEach((team, idx) => {
     const tr = document.createElement('tr');
-    const isPlayer = team.id === c.season.playerClubId;
-    if (isPlayer) tr.classList.add('is-player');
+    if (team.id === c.season.playerClubId) tr.classList.add('is-player');
     if (idx < 4) tr.classList.add('g4');
     const sg = team.gf - team.ga;
     tr.innerHTML = `
       <td>${idx + 1}</td>
       <td><input class="table-club-input" type="text" maxlength="24" value="${team.name}" aria-label="Editar clube ${team.name}" /></td>
-      <td><strong>${team.pts}</strong></td>
-      <td>${team.played}</td>
-      <td>${team.wins}</td>
-      <td>${sg >= 0 ? `+${sg}` : sg}</td>
+      <td><strong>${team.pts}</strong></td><td>${team.played}</td><td>${team.wins}</td><td>${sg >= 0 ? `+${sg}` : sg}</td>
     `;
     const input = tr.querySelector('.table-club-input');
     input.addEventListener('change', () => {
@@ -1141,30 +1427,29 @@ function renderCareerHub() {
     tbody.appendChild(tr);
   });
 
-  // Keep equipped boot visual in preview title backdrop
-  if (equippedBoot && state.mode === 'career') {
-    engine?.setPlayerConfig(buildCareerPlayerConfig(c));
-  }
+  // Sync Club sub-toggle visibility
+  $('btn-club-sub-coach').classList.toggle('active', state.clubSubTab === 'coach');
+  $('btn-club-sub-table').classList.toggle('active', state.clubSubTab === 'table');
+  $('club-sub-coach').classList.toggle('hidden', state.clubSubTab !== 'coach');
+  $('club-sub-table').classList.toggle('hidden', state.clubSubTab !== 'table');
 }
 
 function openCareerHub(tab = 'agenda') {
   clearInterval(state.narrationTimer);
-  if (!state.career) {
-    state.career = loadCareer();
-  }
-  if (!state.career) {
-    openCreator();
-    return;
-  }
+  if (!state.career) state.career = loadCareer();
+  if (!state.career) { openCreator(); return; }
   ensureCareerInitialized(state.career);
   state.player = buildCareerPlayerConfig(state.career);
   state.mode = 'career';
   setActiveScreen('career');
   setCareerTab(tab);
   renderCareerHub();
-  applyHeroBannerForCareer(state.career, false);
-  engine?.setPlayerConfig(state.player);
-  engine?.setMode('title');
+  if (tab !== 'life') {
+    engine?.setVenue(getVenueForCareer(state.career));
+    applyHeroBannerForCareer(state.career, false);
+    engine?.setPlayerConfig(state.player);
+    engine?.setMode('title');
+  }
 }
 
 function startInteractiveDrill(attrKey) {
@@ -1174,10 +1459,11 @@ function startInteractiveDrill(attrKey) {
   state.drill = { attrKey, rep: 0, maxReps: 3, hits: 0 };
   Object.values(screens).forEach((el) => el.classList.remove('active'));
   $('btn-home-quick').classList.remove('hidden');
-  $('hud-play').classList.remove('hidden');
-  $('hud-play').classList.remove('training-active');
+  $('hud-play').classList.remove('hidden', 'training-active');
   $('training-toolbar').classList.add('hidden');
+  const venue = getVenueForCareer(state.career);
   state.player = buildCareerPlayerConfig(state.career);
+  engine?.setVenue(venue);
   applyHeroBannerForCareer(state.career, false);
   engine?.setPlayerConfig(state.player);
   engine?.setMatchEnergy(state.career.energy);
@@ -1193,10 +1479,10 @@ function launchNextDrillRep() {
   $('play-type-badge').textContent = `TREINO CT · ${meta.code}`;
   $('play-context-text').textContent = `Rep. ${state.drill.rep + 1}/${state.drill.maxReps} · Acertos ${state.drill.hits}`;
   $('play-instruction').textContent = getPlayInstruction(meta.trainType);
-  engine?.setupPlay({ type: meta.trainType, difficulty: 0.92 });
+  engine?.setupPlay({ type: meta.trainType, difficulty: 0.92, venue: getVenueForCareer(state.career) });
 }
 
-function startTraining(type = 'shot') {
+function startTraining(type = 'attack') {
   clearInterval(state.narrationTimer);
   state.mode = 'training';
   state.trainingType = type;
@@ -1205,6 +1491,9 @@ function startTraining(type = 'shot') {
   $('hud-play').classList.remove('hidden');
   $('hud-play').classList.add('training-active');
   $('training-toolbar').classList.remove('hidden');
+  const v = TRAINING_VENUES[state.trainingVenueIdx];
+  $('btn-training-venue').textContent = v.label;
+  engine?.setVenue(v.id);
   engine?.setHeroBanner(null);
   engine?.setPlayerConfig(state.player);
   engine?.setMatchEnergy(100);
@@ -1217,18 +1506,18 @@ function startTrainingPlay(type) {
   $('play-banner').classList.add('hidden');
   $('play-retry-row').classList.add('hidden');
   $('play-telemetry').classList.add('hidden');
-
   const labels = {
-    shot: 'TREINO · CHUTE',
+    attack: 'TREINO · ATAQUE',
+    buildup: 'TREINO · SAÍDA',
+    playmaker: 'TREINO · PASSE',
     freekick: 'TREINO · FALTA',
-    pass: 'TREINO · PASSE',
-    dribble: 'TREINO · DRIBLE',
     tackle: 'TREINO · DESARME'
   };
+  const v = TRAINING_VENUES[state.trainingVenueIdx];
   $('play-type-badge').textContent = labels[type] || 'TREINO';
-  $('play-context-text').textContent = `${state.player.position} #${state.player.jerseyNumber}`;
+  $('play-context-text').textContent = `${v.label} · #${state.player.jerseyNumber}`;
   $('play-instruction').textContent = getPlayInstruction(type);
-  engine?.setupPlay({ type, label: labels[type], difficulty: 0.95 });
+  engine?.setupPlay({ type, label: labels[type], difficulty: 0.95, venue: v.id });
 }
 
 function goHome() {
@@ -1237,69 +1526,11 @@ function goHome() {
   state.mode = 'title';
   refreshTitleSaveStrip();
   setActiveScreen('title');
+  engine?.setVenue('stadium');
   engine?.setHeroBanner(null);
   engine?.setPlayerConfig(state.player);
   engine?.setMode('title');
   audio.setCrowdTension(0.18);
-}
-
-function bindCarryStick() {
-  const stick = $('carry-stick');
-  const knob = $('carry-knob');
-  const skillBtn = $('btn-skill-cut');
-  if (!stick || !knob || !skillBtn) return;
-
-  let activeId = null;
-  const maxR = 28;
-
-  const updateStick = (clientX, clientY) => {
-    const rect = stick.getBoundingClientRect();
-    const cx = rect.left + rect.width * 0.5;
-    const cy = rect.top + rect.height * 0.5;
-    let dx = clientX - cx;
-    let dy = clientY - cy;
-    const dist = Math.hypot(dx, dy);
-    if (dist > maxR) {
-      dx = (dx / dist) * maxR;
-      dy = (dy / dist) * maxR;
-    }
-    knob.style.transform = `translate(${dx}px, ${dy}px)`;
-    engine?.setCarryInput(dx / maxR, -dy / maxR);
-  };
-
-  const resetStick = () => {
-    activeId = null;
-    knob.style.transform = 'translate(0, 0)';
-    engine?.setCarryInput(0, 0);
-  };
-
-  stick.addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    audio.unlock();
-    activeId = e.pointerId;
-    stick.setPointerCapture?.(e.pointerId);
-    updateStick(e.clientX, e.clientY);
-  });
-
-  stick.addEventListener('pointermove', (e) => {
-    if (activeId !== e.pointerId) return;
-    e.stopPropagation();
-    updateStick(e.clientX, e.clientY);
-  });
-
-  stick.addEventListener('pointerup', (e) => {
-    if (activeId !== e.pointerId) return;
-    e.stopPropagation();
-    resetStick();
-  });
-  stick.addEventListener('pointercancel', resetStick);
-
-  skillBtn.addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
-    audio.unlock();
-    engine?.triggerSkillDribble();
-  });
 }
 
 function bindUI() {
@@ -1311,56 +1542,83 @@ function bindUI() {
     $('icon-sound-off').classList.toggle('hidden', next);
     $('btn-sound-toggle').setAttribute('aria-pressed', String(next));
   });
-
   $('btn-home-quick').addEventListener('click', () => {
-    if (state.mode === 'drill') {
-      openCareerHub('train');
-      return;
-    }
+    if (state.mode === 'drill') { openCareerHub('train'); return; }
     goHome();
   });
-
-  $('btn-start-career').addEventListener('click', () => {
-    audio.unlock();
-    openCreator();
-  });
-
+  $('btn-start-career').addEventListener('click', () => { audio.unlock(); openCreator(); });
   $('btn-continue-career').addEventListener('click', () => {
     audio.unlock();
     state.career = loadCareer();
-    if (!state.career) return;
-    openCareerHub('agenda');
+    if (state.career) openCareerHub('agenda');
   });
-
-  $('btn-free-training').addEventListener('click', () => {
-    audio.unlock();
-    startTraining('shot');
-  });
+  $('btn-free-training').addEventListener('click', () => { audio.unlock(); startTraining('attack'); });
 
   // Creator tabs
   document.querySelectorAll('#screen-creator .tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const targetId = btn.getAttribute('aria-controls');
       document.querySelectorAll('#screen-creator .tab-btn').forEach((b) => {
-        const active = b === btn;
-        b.classList.toggle('active', active);
-        b.setAttribute('aria-selected', String(active));
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-selected', String(b === btn));
       });
-      document.querySelectorAll('#screen-creator .tab-panel').forEach((panel) => {
-        panel.classList.toggle('active', panel.id === targetId);
-      });
+      document.querySelectorAll('#screen-creator .tab-panel').forEach((p) => p.classList.toggle('active', p.id === targetId));
     });
   });
 
-  // Career Hub tabs
+  // Career Hub 6 tabs
   document.querySelectorAll('#screen-career .tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setCareerTab(btn.getAttribute('aria-controls').replace('cpanel-', '')));
+  });
+
+  // 3D House viewport touch rotation
+  const hvp = $('house-3d-viewport');
+  if (hvp && !hvp.dataset.bound) {
+    hvp.dataset.bound = '1';
+    let drag = false;
+    let lx = 0;
+    hvp.addEventListener('pointerdown', (e) => { drag = true; lx = e.clientX; });
+    window.addEventListener('pointermove', (e) => {
+      if (!drag || !engine || engine.mode !== 'house') return;
+      engine.houseYaw += (e.clientX - lx) * 0.012;
+      lx = e.clientX;
+    });
+    window.addEventListener('pointerup', () => { drag = false; });
+  }
+
+  // Lifestyle category tabs
+  document.querySelectorAll('.life-cat-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const id = btn.getAttribute('aria-controls').replace('cpanel-', '');
-      setCareerTab(id);
+      state.lifeCategory = btn.dataset.lifeCat;
+      renderLifestylePanel();
     });
   });
 
-  // Career Agenda actions
+  // Club sub-toggle (Técnico / Tabela)
+  $('btn-club-sub-coach').addEventListener('click', () => {
+    state.clubSubTab = 'coach';
+    renderCareerHub();
+  });
+  $('btn-club-sub-table').addEventListener('click', () => {
+    state.clubSubTab = 'table';
+    renderCareerHub();
+  });
+
+  // Story episode button & close
+  $('btn-open-episode').addEventListener('click', () => {
+    if (!state.career) return;
+    const ep = getPendingStoryEpisode(state.career);
+    if (!ep) return;
+    openStoryModal(ep, true, (idx) => {
+      const res = applyStoryEpisodeChoice(state.career, ep.id, idx);
+      saveCareer(state.career);
+      renderCareerHub();
+      showToast(res.message);
+    });
+  });
+  $('btn-close-story').addEventListener('click', () => $('modal-story').classList.add('hidden'));
+
+  // Agenda actions
   $('btn-rest-day').addEventListener('click', () => {
     if (!state.career) return;
     const res = restOneDay(state.career);
@@ -1368,27 +1626,18 @@ function bindUI() {
     renderCareerHub();
     showToast(res.message);
   });
-  $('btn-go-match').addEventListener('click', () => {
-    audio.unlock();
-    startLeagueMatch();
-  });
-  $('btn-go-selecao').addEventListener('click', () => {
-    audio.unlock();
-    startSelecaoMatch();
-  });
-  $('btn-market-selecao').addEventListener('click', () => {
-    audio.unlock();
-    startSelecaoMatch();
-  });
+  $('btn-go-match').addEventListener('click', () => { audio.unlock(); startLeagueMatch(); });
+  $('btn-go-selecao').addEventListener('click', () => { audio.unlock(); startSelecaoMatch(); });
+  $('btn-market-selecao').addEventListener('click', () => { audio.unlock(); startSelecaoMatch(); });
   $('btn-next-season').addEventListener('click', () => {
     if (!state.career) return;
-    const newSeason = startNextSeason(state.career);
+    const ns = startNextSeason(state.career);
     saveCareer(state.career);
     renderCareerHub();
-    showToast(`Temporada ${newSeason.year}: ${newSeason.divisionName}!`);
+    showToast(`Temporada ${ns.year}: ${ns.divisionName}!`);
   });
 
-  // Etapa 3: Contract negotiation & transfer/loan market
+  // Negotiation & market
   document.querySelectorAll('[data-negotiate]').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (!state.career) return;
@@ -1399,7 +1648,6 @@ function bindUI() {
       showToast(res.message);
     });
   });
-
   $('btn-req-loan').addEventListener('click', () => {
     if (!state.career) return;
     requestMarketOffers(state.career, 'loan');
@@ -1407,7 +1655,6 @@ function bindUI() {
     renderCareerHub();
     showToast('Propostas de empréstimo atualizadas!');
   });
-
   $('btn-req-transfer').addEventListener('click', () => {
     if (!state.career) return;
     requestMarketOffers(state.career, 'all');
@@ -1416,7 +1663,6 @@ function bindUI() {
     showToast('Novas propostas de transferência chegaram!');
   });
 
-  // Coach talk buttons
   document.querySelectorAll('[data-talk]').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (!state.career) return;
@@ -1429,11 +1675,8 @@ function bindUI() {
 
   $('btn-summary-back-hub').addEventListener('click', () => openCareerHub('agenda'));
 
-  // Profile fields
-  $('input-player-name').addEventListener('input', (e) => {
-    state.player.name = e.target.value;
-  });
-
+  // Creator inputs
+  $('input-player-name').addEventListener('input', (e) => { state.player.name = e.target.value; });
   $('input-jersey-number').addEventListener('input', (e) => {
     const n = Number(e.target.value);
     if (Number.isFinite(n) && n >= 1 && n <= 99) {
@@ -1441,7 +1684,6 @@ function bindUI() {
       engine?.setPlayerConfig(state.player);
     }
   });
-
   document.querySelectorAll('[data-age]').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-age]').forEach((b) => b.classList.remove('active'));
@@ -1449,7 +1691,6 @@ function bindUI() {
       state.player.age = Number(btn.dataset.age);
     });
   });
-
   document.querySelectorAll('[data-foot]').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-foot]').forEach((b) => b.classList.remove('active'));
@@ -1458,7 +1699,6 @@ function bindUI() {
       engine?.setPlayerConfig(state.player);
     });
   });
-
   document.querySelectorAll('[data-pos]').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-pos]').forEach((b) => b.classList.remove('active'));
@@ -1467,16 +1707,8 @@ function bindUI() {
       renderCreatorAttributes();
     });
   });
-
-  // Appearance
-  buildSwatches('skin-swatches', SKIN_TONES, state.player.skinTone, (hex) => {
-    state.player.skinTone = hex;
-    engine?.setPlayerConfig(state.player);
-  });
-  buildSwatches('hair-colors', HAIR_COLORS, state.player.hairColor, (hex) => {
-    state.player.hairColor = hex;
-    engine?.setPlayerConfig(state.player);
-  });
+  buildSwatches('skin-swatches', SKIN_TONES, state.player.skinTone, (hex) => { state.player.skinTone = hex; engine?.setPlayerConfig(state.player); });
+  buildSwatches('hair-colors', HAIR_COLORS, state.player.hairColor, (hex) => { state.player.hairColor = hex; engine?.setPlayerConfig(state.player); });
   document.querySelectorAll('[data-hair]').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-hair]').forEach((b) => b.classList.remove('active'));
@@ -1485,18 +1717,14 @@ function bindUI() {
       engine?.setPlayerConfig(state.player);
     });
   });
-
-  // Kit
   document.querySelectorAll('[data-shirt]').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-shirt]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       state.player.shirtStyle = btn.dataset.shirt;
       engine?.setPlayerConfig(state.player);
-      showToast(btn.dataset.shirt === 'tucked' ? 'Camisa por dentro do calção' : 'Camisa por fora do calção');
     });
   });
-
   document.querySelectorAll('[data-sleeve]').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-sleeve]').forEach((b) => b.classList.remove('active'));
@@ -1505,7 +1733,6 @@ function bindUI() {
       engine?.setPlayerConfig(state.player);
     });
   });
-
   document.querySelectorAll('[data-sock]').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-sock]').forEach((b) => b.classList.remove('active'));
@@ -1514,83 +1741,61 @@ function bindUI() {
       engine?.setPlayerConfig(state.player);
     });
   });
-
-  buildSwatches('boot-swatches', BOOT_COLORS, state.player.bootColor, (hex) => {
-    state.player.bootColor = hex;
-    engine?.setPlayerConfig(state.player);
-  });
+  buildSwatches('boot-swatches', BOOT_COLORS, state.player.bootColor, (hex) => { state.player.bootColor = hex; engine?.setPlayerConfig(state.player); });
   buildKitButtons();
 
   $('btn-creator-back').addEventListener('click', goHome);
-  $('btn-go-peneira').addEventListener('click', startPeneiraMatch);
+  $('btn-go-peneira').addEventListener('click', beginStoryOnboarding);
   $('btn-kickoff').addEventListener('click', kickoffMatch);
 
   document.querySelectorAll('.mode-btn').forEach((btn) => {
     btn.addEventListener('click', () => startTrainingPlay(btn.dataset.train));
   });
+  $('btn-training-venue').addEventListener('click', () => {
+    state.trainingVenueIdx = (state.trainingVenueIdx + 1) % TRAINING_VENUES.length;
+    const v = TRAINING_VENUES[state.trainingVenueIdx];
+    $('btn-training-venue').textContent = v.label;
+    engine?.setVenue(v.id);
+    startTrainingPlay(state.trainingType);
+  });
   $('btn-training-reset').addEventListener('click', () => startTrainingPlay(state.trainingType));
 
-  $('btn-verdict-replay').addEventListener('click', startPeneiraMatch);
-  $('btn-verdict-training').addEventListener('click', () => startTraining('shot'));
+  $('btn-verdict-replay').addEventListener('click', startTerraoIntroMatch);
+  $('btn-verdict-training').addEventListener('click', () => startTraining('attack'));
 
   // Install / Backup Modal
-  $('btn-open-install').addEventListener('click', () => {
-    $('modal-install').classList.remove('hidden');
-    $('backup-feedback').textContent = '';
-  });
+  $('btn-open-install').addEventListener('click', () => { $('modal-install').classList.remove('hidden'); $('backup-feedback').textContent = ''; });
   $('btn-close-install').addEventListener('click', () => $('modal-install').classList.add('hidden'));
-  $('modal-install').addEventListener('click', (e) => {
-    if (e.target === $('modal-install')) $('modal-install').classList.add('hidden');
-  });
-
+  $('modal-install').addEventListener('click', (e) => { if (e.target === $('modal-install')) $('modal-install').classList.add('hidden'); });
   $('btn-export-backup').addEventListener('click', async () => {
     const code = exportBackupCode(state.career);
-    if (!code) {
-      $('backup-feedback').textContent = 'Conclua e assine na Peneira para gerar um save primeiro.';
-      return;
-    }
+    if (!code) { $('backup-feedback').textContent = 'Conclua o modo história ou assine na Base para exportar.'; return; }
     $('textarea-backup').value = code;
-    try {
-      await navigator.clipboard.writeText(code);
-      $('backup-feedback').textContent = 'Código copiado! Guarde em local seguro.';
-    } catch {
-      $('backup-feedback').textContent = 'Código gerado acima. Selecione e copie.';
-    }
+    try { await navigator.clipboard.writeText(code); $('backup-feedback').textContent = 'Código copiado!'; } catch { $('backup-feedback').textContent = 'Código gerado acima.'; }
   });
-
   $('btn-import-backup').addEventListener('click', () => {
     const res = importBackupCode($('textarea-backup').value);
-    if (!res.ok) {
-      $('backup-feedback').textContent = res.error;
-      return;
-    }
+    if (!res.ok) { $('backup-feedback').textContent = res.error; return; }
     state.career = ensureCareerInitialized(res.career);
-    state.player = { ...state.career.player };
+    state.player = buildCareerPlayerConfig(state.career);
     refreshTitleSaveStrip();
     $('backup-feedback').textContent = `Carreira restaurada: ${state.career.player.name}!`;
     showToast('Backup importado com sucesso!');
   });
-
-  bindCarryStick();
 }
 
 function boot() {
   configureNativeShell();
   refreshTitleSaveStrip();
   bindUI();
-
   try {
-    engine = new Pitch3DEngine(
-      $('pitch-canvas'),
-      $('gesture-canvas'),
-      audio,
-      {
-        onKickTelemetry: handleKickTelemetry,
-        onPlayResult: handlePlayResult,
-        onPlayStateChange: handlePlayStateChange,
-        onPlayEvent: handlePlayEvent
-      }
-    );
+    engine = new Pitch3DEngine($('pitch-canvas'), $('gesture-canvas'), audio, {
+      onKickTelemetry: handleKickTelemetry,
+      onPlayResult: handlePlayResult,
+      onPlayStateChange: handlePlayStateChange,
+      onPlayEvent: handlePlayEvent
+    });
+    engine.setVenue('stadium');
     engine.setPlayerConfig(state.player);
     engine.setMode('title');
   } catch (err) {

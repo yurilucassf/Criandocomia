@@ -621,7 +621,7 @@ export function acceptMarketOffer(career, offerId, customName, buildSeasonFn) {
   };
 }
 
-export function calculateMatchPayout(career, summary, won) {
+export function calculateMatchPayout(career, summary, won, lifestyleMult = 1) {
   const c = career.contract;
   const sponsor = getSponsorById(career.sponsorId);
   const idol = getIdolatryTier(career.fanSupport);
@@ -630,10 +630,11 @@ export function calculateMatchPayout(career, summary, won) {
   const sponsorRaw = sponsor
     ? (sponsor.weeklyPay + summary.goals * sponsor.goalBonus + (won ? sponsor.winBonus : 0))
     : 0;
-  const sponsorPay = Math.round(sponsorRaw * idol.imageMult);
+  const totalMult = Number((idol.imageMult * (Number(lifestyleMult) || 1)).toFixed(2));
+  const sponsorPay = Math.round(sponsorRaw * totalMult);
   const total = clubPay + sponsorPay;
 
-  return { clubPay, sponsorPay, imageMult: idol.imageMult, total };
+  return { clubPay, sponsorPay, imageMult: totalMult, total };
 }
 
 function buildSelecaoTournament(year) {

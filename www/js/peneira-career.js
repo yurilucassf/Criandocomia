@@ -81,30 +81,30 @@ export const POSITIONS = {
       { id: 'golaco', label: 'Fazer 1 golaço ou passe decisivo', target: 1, stat: 'highlights' }
     ],
     sequence: [
-      { minute: 12, type: 'shot', label: 'Chute na Entrada da Área', intro: 'Sobra limpa na meia-lua! O goleiro fecha o meio.' },
-      { minute: 28, type: 'pass', label: 'Pivô e Passe Enfiado', intro: 'O ponta disparou nas costas do zagueiro!' },
+      { minute: 12, type: 'buildup', label: 'Saída de Pressão', intro: 'Troque 2 passes até a zona verde para quebrar a linha!' },
+      { minute: 28, type: 'playmaker', label: 'Pivô e Assistência', intro: 'Toque no ponta para ele disparar nas costas da zaga!' },
       { minute: 44, type: 'freekick', label: 'Falta Perigosa', intro: 'Derrubaram você na entrada da área. Chance de ouro!' },
-      { minute: 61, type: 'shot', label: 'Contra-Ataque Rápido', intro: 'Você saiu cara a cara com o goleiro.' },
+      { minute: 61, type: 'attack', label: 'Contra-Ataque Rápido', intro: 'Combine de primeira com o time até o gol!' },
       { minute: 76, type: 'penalty', label: 'Pênalti Decisivo', intro: 'Toque de mão na área! Todo mundo olhando para você.' },
-      { minute: 88, type: 'shot', label: 'Última Bola do Jogo', intro: 'Bola quicando na marca do pênalti!' }
+      { minute: 88, type: 'attack', label: 'Última Bola do Jogo', intro: 'Jogada trabalhada na entrada da área!' }
     ]
   },
   PON: {
     code: 'PON',
     name: 'Ponta',
     attrs: { finish: 58, curve: 62, pass: 55, tackle: 36, physical: 58 },
-    quote: '“Cortar para dentro e bater chapado com curva! Mostra velocidade mental, dá assistência e castiga o goleiro.”',
+    quote: '“Cruzar na medida ou cortar na tabela e bater chapado! Mostra visão de jogo, dá assistência e castiga o goleiro.”',
     goals: [
       { id: 'goals', label: 'Participar de 2 gols (gol ou passe)', target: 2, stat: 'contributions' },
       { id: 'rating', label: 'Terminar com nota ≥ 7.2', target: 7.2, stat: 'rating' },
       { id: 'golaco', label: 'Acertar 1 chute com curva ou assistência', target: 1, stat: 'highlights' }
     ],
     sequence: [
-      { minute: 14, type: 'pass', label: 'Cruzamento / Enfiada', intro: 'O centroavante atacou o primeiro pau!' },
-      { minute: 27, type: 'shot', label: 'Cortou para Dentro', intro: 'Espaço aberto na quina da grande área!' },
+      { minute: 14, type: 'playmaker', label: 'Cruzamento / Enfiada', intro: 'O centroavante atacou o primeiro pau!' },
+      { minute: 27, type: 'attack', label: 'Tabela na Ponta', intro: 'Toque rápido com o meia para receber na área!' },
       { minute: 43, type: 'freekick', label: 'Falta com Curva', intro: 'Barreira armada. Bate colocado por fora!' },
-      { minute: 58, type: 'pass', label: 'Passe em Profundidade', intro: 'Corredor aberto nas costas da zaga!' },
-      { minute: 74, type: 'shot', label: 'Diagonal Rápida', intro: 'Só você e o goleiro no ângulo fechado.' },
+      { minute: 58, type: 'buildup', label: 'Virada de Jogo', intro: 'Troque passes com inteligência até a zona verde!' },
+      { minute: 74, type: 'attack', label: 'Diagonal Rápida', intro: 'Seu parceiro começa com a bola — infiltre e decida!' },
       { minute: 86, type: 'tackle', label: 'Recomposição e Bote', intro: 'O lateral rival puxou o contra-ataque!' }
     ]
   },
@@ -119,12 +119,12 @@ export const POSITIONS = {
       { id: 'rating', label: 'Terminar com nota ≥ 7.2', target: 7.2, stat: 'rating' }
     ],
     sequence: [
-      { minute: 11, type: 'pass', label: 'Passe Entrelinhas', intro: 'Atacante escapando entre os zagueiros!' },
-      { minute: 25, type: 'shot', label: 'Chute de Fora da Área', intro: 'A defesa deu espaço na entrada da meia-lua.' },
+      { minute: 11, type: 'playmaker', label: 'Passe Entrelinhas', intro: 'Atacante escapando entre os zagueiros!' },
+      { minute: 25, type: 'buildup', label: 'Construção sob Pressão', intro: 'Ache 2 passes limpos até a zona avançada!' },
       { minute: 41, type: 'freekick', label: 'Falta Frontal', intro: 'Posição perfeita para bater por cima da barreira.' },
-      { minute: 59, type: 'pass', label: 'Lançamento Cirúrgico', intro: 'Ponta pediu a bola na corrida!' },
+      { minute: 59, type: 'playmaker', label: 'Lançamento Cirúrgico', intro: 'Ponta pediu a bola na corrida!' },
       { minute: 72, type: 'tackle', label: 'Pressão na Saída', intro: 'Aperta o volante rival para roubar a bola!' },
-      { minute: 87, type: 'shot', label: 'Bola Decisiva', intro: 'Tabela rápida e chute frontal ao gol!' }
+      { minute: 87, type: 'attack', label: 'Bola Decisiva', intro: 'Tabela rápida até a conclusão no gol!' }
     ]
   },
   MC: {
@@ -138,11 +138,11 @@ export const POSITIONS = {
       { id: 'contrib', label: 'Marcar 1 gol ou assistência', target: 1, stat: 'contributions' }
     ],
     sequence: [
-      { minute: 15, type: 'tackle', label: 'Duelo no Meio', intro: 'O camisa 10 adversário veio para cima!' },
-      { minute: 29, type: 'pass', label: 'Abertura de Jogo', intro: 'Olha o espaço livre na corrida do ataque!' },
-      { minute: 45, type: 'shot', label: 'Chegada de Trás', intro: 'A zaga rebateu no seu pé na entrada da área.' },
+      { minute: 15, type: 'buildup', label: 'Saída Inteligente', intro: 'Quebre a marcação alta com 2 passes limpos!' },
+      { minute: 29, type: 'playmaker', label: 'Abertura de Jogo', intro: 'Olha o espaço livre na corrida do ataque!' },
+      { minute: 45, type: 'attack', label: 'Chegada de Trás', intro: 'Receba a tabela na entrada da área.' },
       { minute: 63, type: 'tackle', label: 'Bote de Recuperação', intro: 'Rival ameaçou puxar o contra-ataque.' },
-      { minute: 77, type: 'pass', label: 'Enfiada Decisiva', intro: 'Deixa o centroavante na cara do gol!' },
+      { minute: 77, type: 'playmaker', label: 'Enfiada Decisiva', intro: 'Deixa o centroavante na cara do gol!' },
       { minute: 89, type: 'freekick', label: 'Falta na Intermediária', intro: 'Última chance de colocar a bola na gaveta!' }
     ]
   },
@@ -158,11 +158,11 @@ export const POSITIONS = {
     ],
     sequence: [
       { minute: 13, type: 'tackle', label: 'Desarme na Entrada', intro: 'Meia rival avançou com a bola no pé!' },
-      { minute: 26, type: 'pass', label: 'Saída Qualificada', intro: 'Quebra a linha e lança o companheiro!' },
+      { minute: 26, type: 'buildup', label: 'Saída Qualificada', intro: 'Quebre a linha com 2 passes até o ataque!' },
       { minute: 42, type: 'tackle', label: 'Cobertura Rápida', intro: 'Atacante cortou para o meio no 1x1.' },
-      { minute: 60, type: 'shot', label: 'Bomba da Intermediária', intro: 'Sobra na segunda bola. Solta o pé!' },
+      { minute: 60, type: 'attack', label: 'Bomba da Intermediária', intro: 'Sobra na segunda bola. Trabalhe ou chute!' },
       { minute: 75, type: 'tackle', label: 'Bote Decisivo', intro: 'Se passar, é gol! Acerta o tempo exato.' },
-      { minute: 86, type: 'pass', label: 'Lançamento Final', intro: 'Contra-ataque armado para fechar a vitória!' }
+      { minute: 86, type: 'playmaker', label: 'Lançamento Final', intro: 'Contra-ataque armado para fechar a vitória!' }
     ]
   },
   LAT: {
@@ -176,11 +176,11 @@ export const POSITIONS = {
       { id: 'rating', label: 'Terminar com nota ≥ 7.0', target: 7.0, stat: 'rating' }
     ],
     sequence: [
-      { minute: 14, type: 'tackle', label: 'Duelo na Lateral', intro: 'O ponta adversário partiu para o drible!' },
-      { minute: 31, type: 'pass', label: 'Cruzamento Curvado', intro: 'Atacante invadiu a área pedindo na curva!' },
+      { minute: 14, type: 'tackle', label: 'Duelo na Lateral', intro: 'O ponta adversário partiu para o contra-ataque!' },
+      { minute: 31, type: 'playmaker', label: 'Cruzamento Curvado', intro: 'Atacante invadiu a área pedindo na curva!' },
       { minute: 47, type: 'tackle', label: 'Fechando as Costas', intro: 'Rival tentou ganhar na velocidade.' },
-      { minute: 64, type: 'freekick', label: 'Falta da Lateral', intro: 'Ângulo bom para surpreender com curva!' },
-      { minute: 78, type: 'pass', label: 'Apoio em Profundidade', intro: 'Enfia a bola para o meia infiltrar!' },
+      { minute: 64, type: 'buildup', label: 'Saída pelo Corredor', intro: 'Complete 2 passes até a zona verde!' },
+      { minute: 78, type: 'playmaker', label: 'Apoio em Profundidade', intro: 'Enfia a bola para o meia infiltrar!' },
       { minute: 89, type: 'tackle', label: 'Salva o Empate', intro: 'Última investida deles pela ponta!' }
     ]
   },
@@ -196,8 +196,8 @@ export const POSITIONS = {
     ],
     sequence: [
       { minute: 10, type: 'tackle', label: '1x1 com o Camisa 9', intro: 'O atacante veio em velocidade contra você!' },
-      { minute: 29, type: 'tackle', label: 'Cobertura na Área', intro: 'Drible seco à vista — espere a janela certa!' },
-      { minute: 46, type: 'pass', label: 'Ligação Direta', intro: 'Ponta disparou sozinho nas costas da defesa!' },
+      { minute: 29, type: 'buildup', label: 'Saída de Zaga', intro: 'Troque 2 passes limpos sem perder a bola!' },
+      { minute: 46, type: 'playmaker', label: 'Ligação Direta', intro: 'Ponta disparou sozinho nas costas da defesa!' },
       { minute: 62, type: 'tackle', label: 'Bote Providencial', intro: 'Ele armou a finalização dentro da área!' },
       { minute: 76, type: 'freekick', label: 'Subiu para a Falta', intro: 'Você pegou a sobra na entrada da área!' },
       { minute: 90, type: 'tackle', label: 'Último Desarme', intro: 'Ataque final dos visitantes. Fecha a porta!' }
@@ -206,12 +206,12 @@ export const POSITIONS = {
 };
 
 export const NARRATION_FILLERS = [
-  'A arquibancada bate palmas incentivando os garotos da peneira.',
-  'Seu Valdir anota algo rápido na prancheta à beira do gramado.',
+  'A arquibancada bate palmas incentivando os garotos.',
+  'Seu Valdir anota algo rápido na prancheta à beira do campo.',
   'O jogo fica truncado no meio-campo com muita disputa física.',
-  'Boa troca de passes do time da várzea empurrando a marcação.',
+  'Boa troca de passes empurrando a marcação para trás.',
   'Os treinadores gritam instruções pedindo compactação.',
-  'A bola corre rápida no gramado molhado sob os refletores.'
+  'A bola corre rápida sob a luz do estádio.'
 ];
 
 export const CLUB_OFFER_TEMPLATES = [
@@ -223,7 +223,7 @@ export const CLUB_OFFER_TEMPLATES = [
 export function createDefaultPlayer() {
   return {
     name: 'Lukinhas',
-    age: 15,
+    age: 14,
     foot: 'right',
     position: 'CA',
     skinTone: SKIN_TONES[2].hex,

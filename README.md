@@ -34,6 +34,12 @@ Jogo de carreira de futebol **3D mobile-first** em português, jogado por desliz
 - **Visual & Animações inspiradas no EA FC27:** estádio noturno/crepúsculo *obsidian* & *electric lime* (`#a3e635`), gramado profundo realista e poses `aimReady`, `callForBall`, `trap`, `passPush` e `header`.
 - **Estilo de Vida & Casa 3D Interativa (`Casa 3D`):** 4 imóveis (`Casa da Família` → `Mansão Superstar`), 15 móveis em 5 cômodos (com taças 3D na galeria!), 6 veículos (`Bicicleta` → `Hypercar V12`) com escolha de pintura e rotação 360°. Melhora energia diária, XP de treino e bônus de patrocínio.
 
+## Etapa 5 — `v7` (Implementada)
+- **Gráficos EA FC27 & Atmosfera Viva:** 5 padrões de uniforme (liso, listras, faixas, transversal, meio a meio) com nome nas costas, novos cabelos (`Raspado`, `Cachos`, `Coque`), barbas, acessórios, travas metálicas, torcida colorida com cores do mandante, flashes de câmera, fotógrafos, painéis LED animados, refletores volumétricos e clima dinâmico (`Noite`, `Fim de Tarde`, `Chuva` com poças e spray).
+- **Jogabilidade Score! Hero 2.0:** câmera lenta tática viva (`0.18×`) durante a mira, passe longo por toque segurado (`≥ 250ms`), comando **De Primeira** engatilhado durante o voo do passe, *cavadinha* (`chipShot`), *trivela*, domínio no peito, bicicleta, novos lances (`Escanteio` e `Contra-ataque 2×1` após desarme limpo), **4 comemorações** interativas, **Replay Action-Cam** e **Visão de Craque** (1 rewind por partida).
+- **Casa 3D Viva:** seu avatar e visitante (Biel/Dona Helena) dentro da casa, mural de até 5 camisas históricas emolduradas, modo **Dia/Noite** (luzes quentes, piscina brilhando, tela gamer e faróis acesos), aba **Barbearia/Visual** ao vivo e **Investimentos** que geram renda passiva semanal.
+- **Mundo Vivo da Carreira (`world-career.js`):** **GingaGram** (seguidores + feed pós-jogo + coletivas/dilemas), seletor de dificuldade (`Casual` / `Craque` / `Lenda`), **Empresários & Agenciamento**, **Química de Dupla** em campo (com reencontro com o Biel na Série A/Europa), **Artilharia & Garçons** da liga, alerta médico com recuperação no Spa/Crioterapia e **Museu / Histórico de Temporadas**.
+
 
 ## Executar Localmente
 ```bash

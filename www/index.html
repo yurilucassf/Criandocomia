@@ -82,7 +82,7 @@
         </nav>
 
         <footer class="title-foot">
-          <span>Etapa 4 · Modo História, Score! Hero, Visual FC27 &amp; Casa 3D</span>
+          <span>Etapa 5 · Gráficos FC27, Score! Hero 2.0, GingaGram &amp; Mundo Vivo</span>
         </footer>
       </div>
     </section>
@@ -163,8 +163,11 @@
             <div class="field">
               <label>Estilo de Cabelo</label>
               <div id="hair-styles" class="chip-grid" role="group" aria-label="Estilo de cabelo">
-                <button type="button" class="chip-btn active" data-hair="short">Curto</button>
-                <button type="button" class="chip-btn" data-hair="fade">Disfarçado</button>
+                <button type="button" class="chip-btn" data-hair="short">Curto</button>
+                <button type="button" class="chip-btn active" data-hair="fade">Disfarçado</button>
+                <button type="button" class="chip-btn" data-hair="buzz">Raspado</button>
+                <button type="button" class="chip-btn" data-hair="curls">Cachos</button>
+                <button type="button" class="chip-btn" data-hair="topknot">Coque</button>
                 <button type="button" class="chip-btn" data-hair="afro">Black Power</button>
                 <button type="button" class="chip-btn" data-hair="mohawk">Moicano</button>
                 <button type="button" class="chip-btn" data-hair="braids">Tranças</button>
@@ -174,6 +177,36 @@
             <div class="field">
               <label>Cor do Cabelo</label>
               <div id="hair-colors" class="swatch-row" role="group" aria-label="Cor do cabelo"></div>
+            </div>
+
+            <div class="field">
+              <label>Barba</label>
+              <div id="beard-styles" class="chip-grid chip-grid-4" role="group" aria-label="Estilo de barba">
+                <button type="button" class="chip-btn active" data-beard="none">Sem Barba</button>
+                <button type="button" class="chip-btn" data-beard="stubble">Por Fazer</button>
+                <button type="button" class="chip-btn" data-beard="goatee">Cavanhaque</button>
+                <button type="button" class="chip-btn" data-beard="full">Cheia</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Acessório</label>
+              <div id="accessory-styles" class="chip-grid chip-grid-4" role="group" aria-label="Acessórios do atleta">
+                <button type="button" class="chip-btn active" data-accessory="none">Nenhum</button>
+                <button type="button" class="chip-btn" data-accessory="headband">Faixa</button>
+                <button type="button" class="chip-btn" data-accessory="wristbands">Munhequeira</button>
+                <button type="button" class="chip-btn" data-accessory="captain">Capitão</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Comemoração Padrão</label>
+              <div id="celebration-styles" class="chip-grid chip-grid-4" role="group" aria-label="Comemoração padrão">
+                <button type="button" class="chip-btn active" data-celebration="cel_slide">Joelho</button>
+                <button type="button" class="chip-btn" data-celebration="cel_sky">Mãos p/ Céu</button>
+                <button type="button" class="chip-btn" data-celebration="cel_arms">Braços</button>
+                <button type="button" class="chip-btn" data-celebration="cel_dance">Dancinha</button>
+              </div>
             </div>
           </div>
 
@@ -314,10 +347,15 @@
           <button type="button" class="mode-btn" data-train="buildup">Saída</button>
           <button type="button" class="mode-btn" data-train="playmaker">Passe</button>
           <button type="button" class="mode-btn" data-train="freekick">Falta</button>
+          <button type="button" class="mode-btn" data-train="corner">Escanteio</button>
+          <button type="button" class="mode-btn" data-train="counter">Contra 2x1</button>
           <button type="button" class="mode-btn" data-train="tackle">Desarme</button>
         </div>
-        <button id="btn-training-venue" class="btn btn-secondary btn-mini" type="button">Estádio</button>
-        <button id="btn-training-reset" class="btn btn-secondary btn-mini" type="button">Novo</button>
+        <div class="training-actions">
+          <button id="btn-training-venue" class="chip-action-btn" type="button">Estádio FC</button>
+          <button id="btn-training-weather" class="chip-action-btn" type="button">🌙 Noite</button>
+          <button id="btn-training-reset" class="chip-action-btn" type="button">Novo Lance</button>
+        </div>
       </div>
 
       <div id="play-banner" class="play-banner hidden" role="status">
@@ -325,7 +363,16 @@
         <span id="banner-sub">No ângulo com efeito</span>
       </div>
 
+      <div id="goal-celebration-bar" class="goal-celebration-bar hidden" role="group" aria-label="Comemoração e replay do gol">
+        <button type="button" class="cel-btn" data-cel="cel_slide">🔥 Joelho</button>
+        <button type="button" class="cel-btn" data-cel="cel_sky">🙌 Céu</button>
+        <button type="button" class="cel-btn" data-cel="cel_arms">💪 Braços</button>
+        <button type="button" class="cel-btn" data-cel="cel_dance">🕺 Ginga</button>
+        <button id="btn-goal-replay" type="button" class="cel-btn replay hidden">🎥 Replay</button>
+      </div>
+
       <div id="play-retry-row" class="play-bottom-action hidden">
+        <button id="btn-play-rewind" class="btn btn-gold hidden" type="button">⏪ Visão de Craque (1)</button>
         <button id="btn-play-continue" class="btn btn-primary" type="button">Continuar</button>
       </div>
     </div>
@@ -365,7 +412,7 @@
       </div>
     </section>
 
-    <!-- SCREEN 6: CAREER HUB (ETAPA 2) -->
+    <!-- SCREEN 6: CAREER HUB (ETAPA 2–5) -->
     <section id="screen-career" class="screen" aria-label="Central da Carreira">
       <div class="career-shell">
         <header class="career-header">
@@ -404,12 +451,13 @@
         <div id="house-3d-viewport" class="house-3d-viewport hidden">
           <div class="house-vp-top">
             <span id="house-level-badge" class="house-level-badge">Nível 1 · Simples da Vila</span>
+            <button id="btn-house-daynight" type="button" class="house-daynight-btn">🌙 Noite</button>
           </div>
           <p class="house-drag-hint">Arraste para girar sua Casa &amp; Garagem 3D</p>
         </div>
 
         <div class="career-scroll">
-          <!-- Tab: Jornada (História + Agenda) -->
+          <!-- Tab: Jornada (História + Agenda + GingaGram) -->
           <div id="cpanel-agenda" class="tab-panel active" role="tabpanel" aria-labelledby="ctab-agenda">
             <div id="story-chapter-card" class="story-chapter-card">
               <div class="story-chapter-head">
@@ -418,6 +466,14 @@
               </div>
               <h3 id="story-chapter-title">A Promessa da Base</h3>
               <p id="story-chapter-desc">Primeiro alojamento, rotina de treino sério e a luta pela camisa titular no Sub-20.</p>
+            </div>
+
+            <div id="injury-alert-card" class="injury-alert-card hidden">
+              <div>
+                <span class="pos-badge injury-badge">Alerta Médico</span>
+                <strong id="injury-alert-label">Desgaste Muscular Leve</strong>
+              </div>
+              <button id="btn-heal-spa" type="button" class="btn btn-gold btn-mini">Recuperar no Spa</button>
             </div>
 
             <div id="selecao-agenda-card" class="selecao-banner-card hidden">
@@ -433,6 +489,7 @@
                 <span id="career-div-badge" class="pos-badge">Sub-20</span>
                 <span id="career-fixture-label" class="fixture-round">Rodada 1/14</span>
               </div>
+              <div id="fixture-atmo-tags" class="atmo-tags-row"></div>
               <div class="fixture-versus">
                 <strong id="fx-home-name">—</strong>
                 <span class="fx-x">×</span>
@@ -441,6 +498,11 @@
               <div class="fixture-status-row">
                 <span id="career-squad-status" class="status-chip">Rotação (2º Tempo)</span>
                 <span id="career-last-res" class="fixture-last">—</span>
+              </div>
+              <div class="segmented difficulty-bar" role="group" aria-label="Nível de dificuldade">
+                <button type="button" class="seg-btn" data-diff="casual">Casual</button>
+                <button type="button" class="seg-btn active" data-diff="craque">Craque</button>
+                <button type="button" class="seg-btn" data-diff="lenda">Lenda</button>
               </div>
             </div>
 
@@ -460,6 +522,19 @@
             </div>
 
             <div class="season-mini-stats" id="career-mini-stats"></div>
+
+            <div class="gingagram-card">
+              <div class="offers-head">
+                <h3>@GingaGram &amp; Imprensa</h3>
+                <span id="gingagram-followers" class="followers-pill">1,5 mil seg.</span>
+              </div>
+              <div class="gingagram-rep-row">
+                <span id="gingagram-humility">Humildade 55%</span>
+                <span id="gingagram-stardom">Estrelato 45%</span>
+                <button id="btn-open-press" type="button" class="btn btn-gold btn-mini hidden">🎙️ Coletiva / Dilema</button>
+              </div>
+              <div id="gingagram-feed-list" class="gingagram-feed-list"></div>
+            </div>
           </div>
 
           <!-- Tab: Treinos -->
@@ -468,7 +543,7 @@
             <div id="career-train-list" class="train-list"></div>
           </div>
 
-          <!-- Tab: Casa 3D & Estilo de Vida (Etapa 4) -->
+          <!-- Tab: Casa 3D & Estilo de Vida (Etapa 4–5) -->
           <div id="cpanel-life" class="tab-panel" role="tabpanel" aria-labelledby="ctab-life">
             <div class="life-bonuses-grid">
               <div class="stat-cell"><span>Energia/dia</span><strong id="life-bonus-energy">+0</strong></div>
@@ -481,14 +556,24 @@
               <button type="button" class="life-cat-btn" data-life-cat="homes">Imóveis</button>
               <button type="button" class="life-cat-btn" data-life-cat="cars">Garagem</button>
               <button type="button" class="life-cat-btn" data-life-cat="family">Vida</button>
+              <button type="button" class="life-cat-btn" data-life-cat="invest">Investir</button>
+              <button type="button" class="life-cat-btn" data-life-cat="style">Visual</button>
             </div>
 
             <div id="life-car-colors-row" class="swatch-row hidden" role="group" aria-label="Cor da pintura do carro"></div>
             <div id="lifestyle-items-list" class="shop-list"></div>
           </div>
 
-          <!-- Tab: Mercado (Etapa 3) -->
+          <!-- Tab: Mercado (Etapa 3–5) -->
           <div id="cpanel-market" class="tab-panel" role="tabpanel" aria-labelledby="ctab-market">
+            <div class="market-card">
+              <div class="offers-head">
+                <h3>Empresário &amp; Agenciamento</h3>
+                <span id="active-agent-badge" class="status-chip">Família</span>
+              </div>
+              <div id="agents-list" class="shop-list"></div>
+            </div>
+
             <div class="contract-card">
               <div class="offers-head">
                 <h3>Contrato Atual · Diretor Rodrigo</h3>
@@ -565,11 +650,13 @@
             </div>
           </div>
 
-          <!-- Tab: Clube (Técnico & Torcida + Tabela da Liga) -->
+          <!-- Tab: Clube (Técnico & Torcida + Tabela + Artilharia + Histórico) -->
           <div id="cpanel-coach" class="tab-panel" role="tabpanel" aria-labelledby="ctab-coach">
             <div class="club-sub-toggle">
-              <button id="btn-club-sub-coach" type="button" class="chip-btn active">Técnico &amp; Torcida</button>
-              <button id="btn-club-sub-table" type="button" class="chip-btn">Tabela da Liga</button>
+              <button id="btn-club-sub-coach" type="button" class="chip-btn active">Técnico</button>
+              <button id="btn-club-sub-table" type="button" class="chip-btn">Tabela</button>
+              <button id="btn-club-sub-leaders" type="button" class="chip-btn">Artilharia</button>
+              <button id="btn-club-sub-history" type="button" class="chip-btn">Histórico</button>
             </div>
 
             <div id="club-sub-coach">
@@ -605,6 +692,11 @@
                   <span>Idolatria: <strong id="val-idolatry-tier">Promessa da Torcida</strong></span>
                   <small id="val-idolatry-mult">Bônus de imagem ×1.08</small>
                 </div>
+              </div>
+
+              <div class="field">
+                <label>Química de Dupla em Campo <span id="partners-chem-mult" class="chem-mult-pill">×1.00</span></label>
+                <div id="partners-chemistry-list" class="partners-chemistry-list"></div>
               </div>
 
               <div class="field">
@@ -644,6 +736,34 @@
                 </table>
               </div>
               <p class="table-legend">G4 (top 4) classifica para Semifinal e Final mata-mata. Campeão garante acesso (Série A → Europa → Champions)!</p>
+            </div>
+
+            <div id="club-sub-leaders" class="hidden">
+              <div id="leaders-scorers-card" class="market-card">
+                <div class="offers-head">
+                  <h3>Artilheiros da Liga</h3>
+                  <span>Chuteira de Ouro</span>
+                </div>
+                <div id="leaders-scorers-list" class="leaders-list"></div>
+              </div>
+              <div id="leaders-assists-card" class="market-card">
+                <div class="offers-head">
+                  <h3>Garçons (Assistências)</h3>
+                  <span>Rei do Passe</span>
+                </div>
+                <div id="leaders-assists-list" class="leaders-list"></div>
+              </div>
+            </div>
+
+            <div id="club-sub-history" class="hidden">
+              <div class="market-card">
+                <div class="offers-head">
+                  <h3>Museu &amp; Carreira</h3>
+                  <span id="history-totals-badge">0 temp.</span>
+                </div>
+                <div id="history-totals-grid" class="season-mini-stats"></div>
+                <div id="history-seasons-list" class="history-seasons-list"></div>
+              </div>
             </div>
           </div>
         </div>

@@ -1088,33 +1088,61 @@ textarea:focus {
   width: 100%;
   margin: auto auto 0;
   display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   pointer-events: auto;
 }
 
 .training-modes {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 3px;
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 4px;
   padding: 4px;
   border-radius: var(--radius-md);
-  background: hsla(150, 18%, 11%, 0.88);
+  background: hsla(220, 32%, 10%, 0.9);
   border: 1px solid var(--surface-line);
+  -webkit-overflow-scrolling: touch;
+}
+
+.training-modes::-webkit-scrollbar {
+  display: none;
+}
+
+.training-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.chip-action-btn {
+  min-height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--surface-line);
+  background: hsla(220, 28%, 14%, 0.9);
+  color: var(--chalk);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 0 8px;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .mode-btn {
-  min-height: 38px;
+  flex: 0 0 auto;
+  min-height: 36px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 9px;
   background: transparent;
   color: var(--chalk-muted);
   font-family: inherit;
   font-size: 11px;
-  font-weight: 700;
-  padding: 0 2px;
+  font-weight: 800;
+  padding: 0 11px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -1439,16 +1467,20 @@ textarea:focus {
   left: 50%;
   transform: translateX(-50%);
   z-index: 50;
+  width: max-content;
+  max-width: calc(100vw - 28px);
   padding: 10px 16px;
-  border-radius: 999px;
+  border-radius: 16px;
   background: hsla(150, 22%, 10%, 0.94);
   border: 1px solid var(--surface-line);
   color: var(--chalk);
   font-size: 13px;
   font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
   box-shadow: var(--shadow-panel);
   pointer-events: none;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .webgl-error {
@@ -2446,13 +2478,21 @@ textarea:focus {
 }
 
 .life-cat-bar {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
   gap: 5px;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.life-cat-bar::-webkit-scrollbar {
+  display: none;
 }
 
 .life-cat-btn {
-  padding: 7px 4px;
+  flex: 1 0 auto;
+  padding: 7px 10px;
   border-radius: 10px;
   border: 1px solid var(--surface-line);
   background: hsla(218, 28%, 14%, 0.9);
@@ -2460,6 +2500,7 @@ textarea:focus {
   font-family: inherit;
   font-size: 11px;
   font-weight: 800;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -2471,9 +2512,335 @@ textarea:focus {
 
 .club-sub-toggle {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
   margin-bottom: 10px;
+}
+
+.club-sub-toggle .chip-btn {
+  min-height: 36px;
+  padding: 4px 2px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* === Etapa 5: Celebrations, Replay, Rewind, GingaGram, Química, Artilharia & Museu === */
+.chip-grid-4 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.play-bottom-action {
+  display: flex;
+  gap: 8px;
+}
+
+.play-bottom-action .btn {
+  flex: 1;
+}
+
+.goal-celebration-bar {
+  max-width: 440px;
+  width: 100%;
+  margin: 0 auto 6px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  pointer-events: auto;
+}
+
+.cel-btn {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid hsla(84, 82%, 55%, 0.45);
+  background: hsla(220, 34%, 10%, 0.92);
+  color: var(--chalk);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.cel-btn:active {
+  background: var(--emerald);
+  color: var(--emerald-ink);
+}
+
+.cel-btn.replay {
+  border-color: hsla(44, 92%, 55%, 0.72);
+  color: var(--gold);
+}
+
+.house-daynight-btn {
+  pointer-events: auto;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid hsla(44, 92%, 55%, 0.55);
+  background: hsla(220, 36%, 9%, 0.88);
+  color: var(--gold);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.atmo-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.atmo-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: hsla(212, 92%, 62%, 0.16);
+  color: #93c5fd;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.derby-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: hsla(0, 84%, 58%, 0.24);
+  border: 1px solid hsla(0, 84%, 60%, 0.55);
+  color: #fca5a5;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+.difficulty-bar .seg-btn {
+  min-height: 32px;
+  font-size: 11.5px;
+}
+
+.injury-alert-card {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, hsla(0, 72%, 22%, 0.7), hsla(220, 32%, 12%, 0.9));
+  border: 1px solid hsla(0, 84%, 62%, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.injury-alert-card strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: #fecaca;
+}
+
+.injury-badge {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.gingagram-card {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-elevated);
+  border: 1px solid hsla(84, 82%, 55%, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.followers-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: hsla(84, 82%, 55%, 0.16);
+  color: var(--emerald);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.gingagram-rep-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--chalk-muted);
+}
+
+.gingagram-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.gingagram-post {
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: hsla(220, 34%, 9%, 0.8);
+  border: 1px solid var(--surface-line);
+  border-left: 3px solid var(--emerald);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gingagram-post.hype {
+  border-left-color: var(--gold);
+}
+
+.gingagram-post.critical {
+  border-left-color: #ef4444;
+}
+
+.gingagram-post-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.gingagram-post-head strong {
+  color: var(--chalk);
+}
+
+.gingagram-post-head span {
+  color: var(--chalk-dim);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.gingagram-post p {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--chalk-muted);
+  line-height: 1.35;
+}
+
+.gingagram-post-likes {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.chem-mult-pill {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: hsla(84, 82%, 55%, 0.16);
+  color: var(--emerald);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.partners-chemistry-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.partner-chem-row {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: hsla(220, 34%, 9%, 0.72);
+  border: 1px solid var(--surface-line);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.partner-chem-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.partner-chem-head span {
+  color: var(--chalk-muted);
+  font-size: 11px;
+}
+
+.leaders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.leader-row {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: hsla(220, 34%, 9%, 0.7);
+  font-size: 12px;
+}
+
+.leader-row.is-player {
+  background: hsla(84, 70%, 35%, 0.24);
+  border: 1px solid hsla(84, 82%, 55%, 0.5);
+}
+
+.leader-row strong {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.leader-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.leader-meta small {
+  font-size: 10px;
+  color: var(--chalk-dim);
+}
+
+.history-seasons-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history-season-card {
+  padding: 10px;
+  border-radius: 10px;
+  background: hsla(220, 34%, 9%, 0.78);
+  border: 1px solid var(--surface-line);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.history-season-card.champion {
+  border-color: hsla(44, 92%, 55%, 0.65);
+  background: hsla(44, 65%, 18%, 0.2);
+}
+
+.history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+
+.history-stats {
+  font-size: 11px;
+  color: var(--chalk-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.barber-section {
+  padding: 10px;
+  border-radius: 12px;
+  background: hsla(220, 34%, 9%, 0.72);
+  border: 1px solid var(--surface-line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 @media (max-width: 390px) {

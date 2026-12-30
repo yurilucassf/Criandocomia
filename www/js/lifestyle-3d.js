@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { formatMoneyBRL } from './career-etapa3.js';
+import { buildPlayerModel, animatePlayerPose } from './player-model.js';
 
 /**
  * Etapa 4 — Estilo de Vida, Imóveis, Mobiliário, Garagem & Diorama 3D Interativo
@@ -704,7 +705,7 @@ function buildSofa3D(variantId, mat) {
   return g;
 }
 
-function buildMedia3D(variantId, mat) {
+function buildMedia3D(variantId, mat, nightMode = false) {
   const g = new THREE.Group();
   const isGamer = variantId === 'arena-gamer';
   const isOled = variantId === 'cinema-oled';
@@ -722,9 +723,15 @@ function buildMedia3D(variantId, mat) {
     mat(new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.3 }))
   );
   frame.position.set(0, 0.92, -0.06);
+  const screenColor = isGamer ? '#0284c7' : isOled ? '#1e3a8a' : '#334155';
   const screen = new THREE.Mesh(
     new THREE.PlaneGeometry(screenW, screenH),
-    mat(new THREE.MeshBasicMaterial({ color: isGamer ? '#0284c7' : isOled ? '#1e3a8a' : '#334155' }))
+    mat(new THREE.MeshStandardMaterial({
+      color: screenColor,
+      emissive: isGamer ? '#0ea5e9' : isOled ? '#3b82f6' : '#475569',
+      emissiveIntensity: nightMode ? (isGamer ? 0.95 : 0.8) : 0.3,
+      roughness: 0.2
+    }))
   );
   screen.position.set(0, 0.92, -0.02);
   g.add(frame, screen);
@@ -732,7 +739,12 @@ function buildMedia3D(variantId, mat) {
   // Subtle green football pitch glow inside TV screen
   const fieldStrip = new THREE.Mesh(
     new THREE.PlaneGeometry(screenW * 0.88, screenH * 0.45),
-    mat(new THREE.MeshBasicMaterial({ color: isGamer ? '#a3e635' : '#22c55e' }))
+    mat(new THREE.MeshStandardMaterial({
+      color: isGamer ? '#a3e635' : '#22c55e',
+      emissive: isGamer ? '#84cc16' : '#16a34a',
+      emissiveIntensity: nightMode ? 0.88 : 0.35,
+      roughness: 0.25
+    }))
   );
   fieldStrip.position.set(0, 0.78, -0.015);
   g.add(fieldStrip);
@@ -943,7 +955,7 @@ function buildLeisure3D(variantId, trophyCount, mat) {
   return g;
 }
 
-function buildVehicle3D(car, paintHex, mat) {
+function buildVehicle3D(car, paintHex, mat, nightMode = false) {
   const g = new THREE.Group();
   const tireMat = mat(new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.88 }));
   const rimMat = mat(new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.8, roughness: 0.25 }));
@@ -970,8 +982,12 @@ function buildVehicle3D(car, paintHex, mat) {
   const paintMat = mat(new THREE.MeshStandardMaterial({ color: paintHex, metalness: 0.68, roughness: 0.22 }));
   const glassMat = mat(new THREE.MeshStandardMaterial({ color: '#0f172a', metalness: 0.9, roughness: 0.08 }));
   const carbonMat = mat(new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.42, metalness: 0.4 }));
-  const headMat = mat(new THREE.MeshBasicMaterial({ color: '#fef9c3' }));
-  const tailMat = mat(new THREE.MeshBasicMaterial({ color: '#ef4444' }));
+  const headMat = mat(nightMode
+    ? new THREE.MeshStandardMaterial({ color: '#fef9c3', emissive: '#fef08a', emissiveIntensity: 1.4, roughness: 0.1 })
+    : new THREE.MeshBasicMaterial({ color: '#fef9c3' }));
+  const tailMat = mat(nightMode
+    ? new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#ef4444', emissiveIntensity: 1.2, roughness: 0.15 })
+    : new THREE.MeshBasicMaterial({ color: '#ef4444' }));
 
   const dims =
     car.kind === 'hatch'
@@ -1008,13 +1024,18 @@ function buildVehicle3D(car, paintHex, mat) {
     g.add(splitter, wing);
   }
 
-  // Headlights & taillights
+  // Headlights & taillights (+ night beams)
   [-dims.w * 0.34, dims.w * 0.34].forEach((lx) => {
     const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.04), headMat);
     hl.position.set(lx, body.position.y + 0.08, -dims.l * 0.5 - 0.01);
     const tl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.09, 0.04), tailMat);
     tl.position.set(lx, body.position.y + 0.1, dims.l * 0.5 + 0.01);
     g.add(hl, tl);
+    if (nightMode) {
+      const beam = new THREE.PointLight('#fef9c3', 0.55, 4.2);
+      beam.position.set(lx, body.position.y + 0.12, -dims.l * 0.5 - 0.35);
+      g.add(beam);
+    }
   });
 
   // 4 Wheels + alloy rims
@@ -1035,7 +1056,32 @@ function buildVehicle3D(car, paintHex, mat) {
   return g;
 }
 
-export function buildLifestyleDiorama(lifestyle, trophyCount = 0) {
+function buildFramedJersey3D(jersey, mat) {
+  const g = new THREE.Group();
+  const goldMat = mat(new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.82, roughness: 0.22 }));
+  const backingMat = mat(new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.72 }));
+  const shirtMat = mat(new THREE.MeshStandardMaterial({ color: jersey.color || '#16a34a', roughness: 0.6 }));
+  const trimMat = mat(new THREE.MeshStandardMaterial({ color: jersey.trim || '#f8fafc', roughness: 0.5 }));
+
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.62, 0.04), goldMat);
+  const backing = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.54, 0.045), backingMat);
+  backing.position.z = 0.005;
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.03), shirtMat);
+  torso.position.set(0, -0.02, 0.025);
+  const sleeveL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.14, 0.028), shirtMat);
+  sleeveL.position.set(-0.17, 0.08, 0.025);
+  sleeveL.rotation.z = 0.32;
+  const sleeveR = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.14, 0.028), shirtMat);
+  sleeveR.position.set(0.17, 0.08, 0.025);
+  sleeveR.rotation.z = -0.32;
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.055, 0.034), trimMat);
+  stripe.position.set(0, 0.04, 0.026);
+
+  g.add(frame, backing, torso, sleeveL, sleeveR, stripe);
+  return g;
+}
+
+export function buildLifestyleDiorama(lifestyle, trophyCount = 0, options = {}) {
   const root = new THREE.Group();
   const disposables = { textures: [], materials: [], geometries: [] };
   const trackMat = (m) => {
@@ -1047,6 +1093,10 @@ export function buildLifestyleDiorama(lifestyle, trophyCount = 0) {
     return t;
   };
 
+  const nightMode = Boolean(options.nightMode);
+  const playerCfg = options.playerConfig || null;
+  const jerseys = Array.isArray(options.jerseys) ? options.jerseys : [];
+
   const home = getHomeById(lifestyle?.homeId);
   const car = getCarById(lifestyle?.carId);
   const eq = lifestyle?.equippedFurniture || {};
@@ -1054,7 +1104,7 @@ export function buildLifestyleDiorama(lifestyle, trophyCount = 0) {
   // Architectural base plinth
   const grassBase = new THREE.Mesh(
     new THREE.BoxGeometry(11.6, 0.34, 8.2),
-    trackMat(new THREE.MeshStandardMaterial({ color: '#1f4d27', roughness: 0.92 }))
+    trackMat(new THREE.MeshStandardMaterial({ color: nightMode ? '#0f2916' : '#1f4d27', roughness: 0.92 }))
   );
   grassBase.position.set(0, -0.17, 0);
   grassBase.receiveShadow = true;
@@ -1093,10 +1143,10 @@ export function buildLifestyleDiorama(lifestyle, trophyCount = 0) {
   leftTrim.position.set(-4.95, 2.66, -0.5);
   root.add(backTrim, leftTrim);
 
-  // Warm interior window on left wall
+  // Interior window on left wall (dark sky at night, sky blue by day)
   const windowGlass = new THREE.Mesh(
     new THREE.PlaneGeometry(2.2, 1.15),
-    trackMat(new THREE.MeshBasicMaterial({ color: '#bae6fd' }))
+    trackMat(new THREE.MeshBasicMaterial({ color: nightMode ? '#0f172a' : '#bae6fd' }))
   );
   windowGlass.rotation.y = Math.PI / 2;
   windowGlass.position.set(-4.85, 1.55, -0.6);
@@ -1107,6 +1157,35 @@ export function buildLifestyleDiorama(lifestyle, trophyCount = 0) {
   divider.position.set(-1.35, 0.72, -2.1);
   root.add(divider);
 
+  // Night Mode warm interior lights & garage accent
+  if (nightMode) {
+    const livingLight = new THREE.PointLight('#fde68a', 0.95, 7.5);
+    livingLight.position.set(-2.8, 2.2, -1.2);
+    const bedLight = new THREE.PointLight('#fde68a', 0.95, 7.5);
+    bedLight.position.set(0.2, 2.2, -1.2);
+    const garageLight = new THREE.PointLight('#38bdf8', 0.65, 6.0);
+    garageLight.position.set(3.65, 2.3, -0.2);
+    root.add(livingLight, bedLight, garageLight);
+  }
+
+  // Up to 5 gold-framed historic championship jerseys on back cutaway wall
+  const fallbackPalette = [
+    { color: '#16a34a', trim: '#facc15' },
+    { color: '#2563eb', trim: '#f8fafc' },
+    { color: '#dc2626', trim: '#0f172a' },
+    { color: '#facc15', trim: '#14532d' },
+    { color: '#0f172a', trim: '#a3e635' }
+  ];
+  const jerseyList = jerseys.length
+    ? jerseys.slice(0, 5)
+    : Array.from({ length: Math.min(5, Math.max(0, Number(trophyCount) || 0)) }, (_, idx) => fallbackPalette[idx % fallbackPalette.length]);
+  const wallSlotsX = [-4.1, -3.3, -2.5, -0.5, 0.3];
+  jerseyList.forEach((j, idx) => {
+    const frameObj = buildFramedJersey3D(j, trackMat);
+    frameObj.position.set(wallSlotsX[idx], 1.82, -3.09);
+    root.add(frameObj);
+  });
+
   // Pool courtyard for Condo Villa & Mansion!
   if (home.hasPool) {
     const deck = new THREE.Mesh(
@@ -1116,7 +1195,13 @@ export function buildLifestyleDiorama(lifestyle, trophyCount = 0) {
     deck.position.set(-1.6, 0.05, 3.05);
     const poolWater = new THREE.Mesh(
       new THREE.BoxGeometry(home.infinityPool ? 3.5 : 3.0, 0.11, 1.2),
-      trackMat(new THREE.MeshStandardMaterial({ color: '#06b6d4', emissive: '#0284c7', emissiveIntensity: 0.32, roughness: 0.1, metalness: 0.2 }))
+      trackMat(new THREE.MeshStandardMaterial({
+        color: '#06b6d4',
+        emissive: '#0284c7',
+        emissiveIntensity: nightMode ? 0.82 : 0.32,
+        roughness: 0.1,
+        metalness: 0.2
+      }))
     );
     poolWater.position.set(-1.6, 0.08, 3.08);
     root.add(deck, poolWater);
@@ -1129,7 +1214,7 @@ export function buildLifestyleDiorama(lifestyle, trophyCount = 0) {
     root.add(sofa);
   }
   if (eq.media) {
-    const media = buildMedia3D(eq.media, trackMat);
+    const media = buildMedia3D(eq.media, trackMat, nightMode);
     media.position.set(-3.1, 0.14, -2.85);
     root.add(media);
   }
@@ -1149,6 +1234,48 @@ export function buildLifestyleDiorama(lifestyle, trophyCount = 0) {
     root.add(leisure);
   }
 
+  // Living 3D Avatars inside the house (scaled 0.78 to fit cutaway walls)
+  try {
+    const heroAvatar = buildPlayerModel({
+      ...(playerCfg || {}),
+      shirtColor: '#1e293b',
+      trimColor: '#a3e635',
+      shortsColor: '#0f172a',
+      socksColor: '#f8fafc',
+      bootColor: '#f8fafc',
+      jerseyNumber: playerCfg?.jerseyNumber || 10,
+      jerseyName: '',
+      customKit: null
+    });
+    heroAvatar.scale.setScalar(0.78);
+    heroAvatar.position.set(-2.15, 0.14, 0.25);
+    heroAvatar.rotation.y = 0.25;
+    animatePlayerPose(heroAvatar, 'cel_arms', 0.6);
+    root.add(heroAvatar);
+
+    if ((lifestyle?.familyJoy ?? 65) >= 65 || trophyCount >= 1) {
+      const visitorAvatar = buildPlayerModel({
+        shirtColor: trophyCount >= 1 ? '#facc15' : '#7c3aed',
+        trimColor: '#f8fafc',
+        shortsColor: '#1e293b',
+        socksColor: '#1e293b',
+        skinTone: '#8e5531',
+        hairStyle: trophyCount >= 1 ? 'braids' : 'curls',
+        hairColor: '#1c1816',
+        jerseyNumber: 7,
+        jerseyName: '',
+        customKit: null
+      });
+      visitorAvatar.scale.setScalar(0.76);
+      visitorAvatar.position.set(-0.95, 0.14, 0.42);
+      visitorAvatar.rotation.y = -0.35;
+      animatePlayerPose(visitorAvatar, 'callForBall', 1.1);
+      root.add(visitorAvatar);
+    }
+  } catch {
+    // Headless environments without canvas/texture support safely skip avatar build
+  }
+
   // Paved garage/driveway pad + 3D Vehicle
   const pad = new THREE.Mesh(
     new THREE.BoxGeometry(3.4, 0.12, 5.4),
@@ -1158,7 +1285,7 @@ export function buildLifestyleDiorama(lifestyle, trophyCount = 0) {
   pad.receiveShadow = true;
   root.add(pad);
 
-  const vehicle = buildVehicle3D(car, lifestyle?.carColor || '#dc2626', trackMat);
+  const vehicle = buildVehicle3D(car, lifestyle?.carColor || '#dc2626', trackMat, nightMode);
   vehicle.position.set(3.65, 0.12, -0.2);
   vehicle.rotation.y = -0.35;
   root.add(vehicle);
@@ -1177,10 +1304,33 @@ export function buildLifestyleDiorama(lifestyle, trophyCount = 0) {
   root.add(pot, foliage);
 
   root.userData.dispose = () => {
-    disposables.textures.forEach((t) => t.dispose());
-    disposables.materials.forEach((m) => m.dispose());
+    const disposedMats = new Set();
+    const disposedTexs = new Set();
+    disposables.textures.forEach((t) => {
+      if (t && !disposedTexs.has(t)) {
+        t.dispose?.();
+        disposedTexs.add(t);
+      }
+    });
+    disposables.materials.forEach((m) => {
+      if (m && !disposedMats.has(m)) {
+        m.map?.dispose?.();
+        m.dispose?.();
+        disposedMats.add(m);
+      }
+    });
     root.traverse((obj) => {
-      if (obj.geometry) obj.geometry.dispose();
+      obj.geometry?.dispose?.();
+      const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+      mats.forEach((m) => {
+        if (!m || disposedMats.has(m)) return;
+        if (m.map && !disposedTexs.has(m.map)) {
+          m.map.dispose?.();
+          disposedTexs.add(m.map);
+        }
+        m.dispose?.();
+        disposedMats.add(m);
+      });
     });
   };
 

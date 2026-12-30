@@ -229,6 +229,9 @@ export function createDefaultPlayer() {
     skinTone: SKIN_TONES[2].hex,
     hairStyle: 'fade',
     hairColor: HAIR_COLORS[0].hex,
+    beardStyle: 'none',
+    accessory: 'none',
+    celebrationStyle: 'cel_slide',
     shirtStyle: 'untucked', // 'untucked' | 'tucked'
     sleeve: 'short', // 'short' | 'long'
     sockHeight: 'mid', // 'low' | 'mid' | 'high'

@@ -415,7 +415,7 @@ export function signSponsor(career, sponsorId, currentOvr) {
   };
 }
 
-export function negotiateContract(career, stance, currentOvr) {
+export function negotiateContract(career, stance, currentOvr, agentMods = null) {
   const c = career.contract;
   if (c.cooldownWeeks > 0) {
     return {
@@ -428,6 +428,9 @@ export function negotiateContract(career, stance, currentOvr) {
   const fans = career.fanSupport || 30;
   const divId = career.season?.divisionId || 'sub20';
   const baseDivPay = getBaseWeeklySalaryForDivision(divId);
+  const salaryMult = agentMods?.salaryMult || 1;
+  const bonusMult = agentMods?.bonusMult || 1;
+  const cooldownCut = agentMods?.cooldownCut || 0;
 
   let raisePct = 0.15;
   let luvasMult = 0;
@@ -447,12 +450,15 @@ export function negotiateContract(career, stance, currentOvr) {
     reqPower = 0;
   }
 
-  const playerPower = currentOvr * 0.52 + trust * 0.28 + fans * 0.20;
-  c.cooldownWeeks = 4;
+  const playerPower = currentOvr * 0.52 + trust * 0.28 + fans * 0.20 + (salaryMult > 1 ? 4 : 0);
+  c.cooldownWeeks = Math.max(1, 4 - cooldownCut);
 
   if (playerPower >= reqPower) {
-    const newSalary = Math.max(Math.round(c.salary * (1 + raisePct)), Math.round(baseDivPay * (1 + raisePct * 0.3)));
-    const luvas = newSalary * luvasMult;
+    const newSalary = Math.max(
+      Math.round(c.salary * (1 + raisePct) * (salaryMult > 1 ? 1 + (salaryMult - 1) * 0.45 : 1)),
+      Math.round(baseDivPay * (1 + raisePct * 0.3) * salaryMult)
+    );
+    const luvas = Math.round(newSalary * luvasMult * bonusMult);
     c.salary = newSalary;
     c.goalBonus = Math.round(newSalary * 0.34);
     c.winBonus = Math.round(newSalary * 0.26);
@@ -489,16 +495,18 @@ function pickRandom(list, count, excludeId = null) {
   return out;
 }
 
-export function generateMarketOffers(career, currentOvr, preferredKind = 'all', divisionsMap = {}) {
+export function generateMarketOffers(career, currentOvr, preferredKind = 'all', divisionsMap = {}, agentMods = null) {
   const curDivId = career.season?.divisionId || 'sub20';
   const curClubId = career.season?.playerClubId;
+  const salaryMult = agentMods?.salaryMult || 1;
+  const bonusMult = agentMods?.bonusMult || 1;
   const offers = [];
 
   // 1. Loan offer (guarantees starter minutes!)
   const loanDivId = curDivId === 'sub20' ? 'serieC' : curDivId;
   const loanDiv = divisionsMap[loanDivId] || EUROPEAN_DIVISIONS.europaLiga;
   const loanClub = pickRandom(loanDiv.clubs, 1, curClubId)[0] || loanDiv.clubs[0];
-  const loanSalary = Math.round(getBaseWeeklySalaryForDivision(loanDiv.id) * 1.05);
+  const loanSalary = Math.round(getBaseWeeklySalaryForDivision(loanDiv.id) * 1.05 * salaryMult);
   offers.push({
     id: `loan-${Date.now()}-1`,
     kind: 'loan',
@@ -508,17 +516,17 @@ export function generateMarketOffers(career, currentOvr, preferredKind = 'all', 
     divisionName: loanDiv.name,
     divisionShort: loanDiv.shortName,
     weeklySalary: loanSalary,
-    signingBonus: loanSalary * 2,
+    signingBonus: Math.round(loanSalary * 2 * bonusMult),
     role: 'Empréstimo · Titular Garantido'
   });
 
-  // 2. Permanent Transfer target divisions based on OVR & progress!
+  // 2. Permanent Transfer target divisions based on OVR, progress & active Agent!
   let targetDiv1Id = 'serieC';
   let targetDiv2Id = 'serieB';
-  if (currentOvr >= 74) {
+  if (currentOvr >= 74 || agentMods?.unlockChampions) {
     targetDiv1Id = 'championsElite';
     targetDiv2Id = 'europaLiga';
-  } else if (currentOvr >= 66) {
+  } else if (currentOvr >= 66 || agentMods?.unlockEurope) {
     targetDiv1Id = 'europaLiga';
     targetDiv2Id = 'serieA';
   } else if (curDivId === 'serieA') {
@@ -536,7 +544,7 @@ export function generateMarketOffers(career, currentOvr, preferredKind = 'all', 
     const div = divisionsMap[divId] || EUROPEAN_DIVISIONS[divId] || EUROPEAN_DIVISIONS.europaLiga;
     const club = pickRandom(div.clubs, 1, curClubId)[0] || div.clubs[0];
     const base = getBaseWeeklySalaryForDivision(div.id);
-    const mult = 1.08 + Math.max(0, currentOvr - 60) * 0.015;
+    const mult = (1.08 + Math.max(0, currentOvr - 60) * 0.015) * salaryMult;
     const salary = Math.round(base * mult);
     return {
       id: `tr-${Date.now()}-${idx}`,
@@ -547,7 +555,7 @@ export function generateMarketOffers(career, currentOvr, preferredKind = 'all', 
       divisionName: div.name,
       divisionShort: div.shortName,
       weeklySalary: salary,
-      signingBonus: Math.round(salary * (div.id === 'championsElite' ? 6 : div.id === 'europaLiga' ? 5 : 3.5)),
+      signingBonus: Math.round(salary * (div.id === 'championsElite' ? 6 : div.id === 'europaLiga' ? 5 : 3.5) * bonusMult),
       role: div.id === 'championsElite' || div.id === 'europaLiga' ? 'Contrato Europeu' : 'Transferência Definitiva'
     };
   };
@@ -555,7 +563,7 @@ export function generateMarketOffers(career, currentOvr, preferredKind = 'all', 
   if (preferredKind === 'loan') {
     const secondLoan = pickRandom((divisionsMap[targetDiv1Id] || EUROPEAN_DIVISIONS.europaLiga).clubs, 1, loanClub.id)[0];
     const d1 = divisionsMap[targetDiv1Id] || EUROPEAN_DIVISIONS.europaLiga;
-    const sal2 = Math.round(getBaseWeeklySalaryForDivision(d1.id) * 0.95);
+    const sal2 = Math.round(getBaseWeeklySalaryForDivision(d1.id) * 0.95 * salaryMult);
     offers.push({
       id: `loan-${Date.now()}-2`,
       kind: 'loan',
@@ -565,7 +573,7 @@ export function generateMarketOffers(career, currentOvr, preferredKind = 'all', 
       divisionName: d1.name,
       divisionShort: d1.shortName,
       weeklySalary: sal2,
-      signingBonus: sal2 * 1,
+      signingBonus: Math.round(sal2 * bonusMult),
       role: 'Empréstimo · Titular Garantido'
     });
   } else {
@@ -621,7 +629,7 @@ export function acceptMarketOffer(career, offerId, customName, buildSeasonFn) {
   };
 }
 
-export function calculateMatchPayout(career, summary, won, lifestyleMult = 1) {
+export function calculateMatchPayout(career, summary, won, lifestyleMult = 1, extraImageMult = 1) {
   const c = career.contract;
   const sponsor = getSponsorById(career.sponsorId);
   const idol = getIdolatryTier(career.fanSupport);
@@ -630,7 +638,7 @@ export function calculateMatchPayout(career, summary, won, lifestyleMult = 1) {
   const sponsorRaw = sponsor
     ? (sponsor.weeklyPay + summary.goals * sponsor.goalBonus + (won ? sponsor.winBonus : 0))
     : 0;
-  const totalMult = Number((idol.imageMult * (Number(lifestyleMult) || 1)).toFixed(2));
+  const totalMult = Number((idol.imageMult * (Number(lifestyleMult) || 1) * (Number(extraImageMult) || 1)).toFixed(2));
   const sponsorPay = Math.round(sponsorRaw * totalMult);
   const total = clubPay + sponsorPay;
 

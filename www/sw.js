@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gingaswipe-v6';
+const CACHE_NAME = 'gingaswipe-v7';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const CORE_ASSETS = [
   './js/peneira-career.js',
   './js/season-engine.js',
   './js/career-etapa3.js',
+  './js/world-career.js',
   './js/lifestyle-3d.js',
   './js/story-chapters.js'
 ];

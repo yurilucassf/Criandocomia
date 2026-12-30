@@ -229,6 +229,7 @@ function setActiveScreen(name) {
   Object.entries(screens).forEach(([key, el]) => {
     if (el) el.classList.toggle('active', key === name);
   });
+  document.body.classList.toggle('career-active', name === 'career');
   $('screen-career')?.classList.remove('house-view-active');
   $('house-3d-viewport')?.classList.add('hidden');
   $('btn-home-quick')?.classList.toggle('hidden', name === 'title');
@@ -250,10 +251,16 @@ function refreshTitleSaveStrip() {
   }
   const strip = $('saved-career-summary');
   const contBtn = $('btn-continue-career');
+  const startBtn = $('btn-start-career');
 
   if (state.savedCareer) {
     strip.classList.remove('hidden');
     contBtn.classList.remove('hidden');
+    if (startBtn) {
+      startBtn.textContent = 'Nova Carreira (Modo História)';
+      startBtn.classList.remove('btn-primary');
+      startBtn.classList.add('btn-secondary');
+    }
     $('saved-career-name').textContent = state.savedCareer.player.name;
     const clubLabel = state.savedCareer.club?.name || 'Base Sub-20';
     const ovr = getEffectiveCareerOvr(state.savedCareer);
@@ -262,6 +269,11 @@ function refreshTitleSaveStrip() {
   } else {
     strip.classList.add('hidden');
     contBtn.classList.add('hidden');
+    if (startBtn) {
+      startBtn.textContent = 'Iniciar Modo História (Da Rua ao Topo)';
+      startBtn.classList.add('btn-primary');
+      startBtn.classList.remove('btn-secondary');
+    }
   }
 }
 
@@ -318,11 +330,49 @@ function renderCreatorAttributes() {
     .join('');
 }
 
+function syncPlayHeroPill(numOverride = null) {
+  const pill = $('play-hero-pill');
+  if (!pill) return;
+  const num = numOverride ?? state.player?.jerseyNumber ?? 10;
+  pill.textContent = `★ VOCÊ #${num}`;
+}
+
+function syncCreatorStep(activeTabId) {
+  const order = ['tab-profile', 'tab-appearance', 'tab-kit'];
+  const idx = Math.max(0, order.indexOf(activeTabId));
+  const nextBtn = $('btn-creator-next');
+  const playBtn = $('btn-go-peneira');
+  const isLast = idx >= order.length - 1;
+  if (nextBtn) {
+    nextBtn.classList.toggle('hidden', isLast);
+    nextBtn.textContent = idx === 0 ? '2 · Aparência →' : '3 · Uniforme →';
+  }
+  if (playBtn) {
+    playBtn.classList.toggle('hidden', !isLast);
+  }
+}
+
+function activateCreatorTab(tabId) {
+  const btn = $(tabId);
+  if (!btn) return;
+  const targetId = btn.getAttribute('aria-controls');
+  document.querySelectorAll('#screen-creator .tab-btn').forEach((b) => {
+    const active = b === btn;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
+  });
+  document.querySelectorAll('#screen-creator .tab-panel').forEach((p) => {
+    p.classList.toggle('active', p.id === targetId);
+  });
+  syncCreatorStep(tabId);
+}
+
 function openCreator() {
   state.mode = 'creator';
   state.player.attrs = null;
   state.player.customKit = null;
   setActiveScreen('creator');
+  activateCreatorTab('tab-profile');
   $('input-player-name').value = state.player.name;
   $('input-jersey-number').value = String(state.player.jerseyNumber);
   renderCreatorAttributes();
@@ -351,14 +401,14 @@ function openCreator() {
 }
 
 function getPlayInstruction(type) {
-  if (type === 'buildup') return '2 passes até a Zona Alvo verde';
-  if (type === 'playmaker') return 'Toque no colega ou deslize p/ assistir';
-  if (type === 'corner') return 'Escanteio: cruze na área p/ cabecear';
-  if (type === 'counter') return 'Contra-ataque 2×1: passe ou cavadinha!';
+  if (type === 'buildup') return 'Passe na Zona Verde ou tabele (⇄)';
+  if (type === 'playmaker') return 'Toque no colega (⚽): ele chuta pro gol!';
+  if (type === 'corner') return 'Toque no colega na área p/ cabecear!';
+  if (type === 'counter') return '2×1: toque p/ assistência ou cavadinha!';
   if (type === 'tackle') return 'Anel DOURADO: deslize p/ desarmar';
-  if (type === 'freekick') return 'Desenhe um arco ou toque no colega';
-  if (type === 'penalty') return 'Escolha o canto e deslize forte';
-  return 'Toque p/ passar · Deslize p/ chutar';
+  if (type === 'freekick') return 'Curva pro gol ou toque no colega livre';
+  if (type === 'penalty') return 'Escolha o canto e deslize pro gol';
+  return 'Toque no colega p/ assistir · Risco chuta';
 }
 
 function handlePlayStateChange(playState) {
@@ -792,6 +842,7 @@ function triggerMoment(moment) {
   $('play-type-badge').textContent = typeLabels[moment.type] || 'JOGADA';
   $('play-context-text').textContent = `${m.contextLabel} · ${moment.minute}'`;
   $('play-instruction').textContent = getPlayInstruction(moment.type);
+  syncPlayHeroPill(state.player?.jerseyNumber);
 
   engine?.setMatchEnergy(m.energy);
   engine?.setupPlay(moment);
@@ -1139,6 +1190,8 @@ function setCareerTab(tabName) {
   const isHouse = tabName === 'life';
   $('screen-career').classList.toggle('house-view-active', isHouse);
   $('house-3d-viewport').classList.toggle('hidden', !isHouse);
+  const scroller = $('career-scroll');
+  if (scroller) scroller.scrollTop = 0;
 
   if (isHouse && state.career) {
     renderLifestylePanel();
@@ -1812,6 +1865,11 @@ function renderCareerHub() {
   $('club-sub-table').classList.toggle('hidden', state.clubSubTab !== 'table');
   $('club-sub-leaders').classList.toggle('hidden', state.clubSubTab !== 'leaders');
   $('club-sub-history').classList.toggle('hidden', state.clubSubTab !== 'history');
+
+  // Bottom navigation live notification dots
+  $('nav-dot-agenda')?.classList.toggle('hidden', !(pendingEp || c.pendingPressDilemma || hasInjury || selecaoFx));
+  $('nav-dot-train')?.classList.toggle('hidden', !(c.calendar.dayIndex < 6 && c.energy >= 40 && c.season.phase !== 'complete'));
+  $('nav-dot-market')?.classList.toggle('hidden', !(ct.cooldownWeeks === 0 && (c.marketOffers?.length || 0) > 0));
 }
 
 function openCareerHub(tab = 'agenda') {
@@ -1861,6 +1919,7 @@ function launchNextDrillRep() {
   $('play-type-badge').textContent = `TREINO CT · ${meta.code}`;
   $('play-context-text').textContent = `Rep. ${state.drill.rep + 1}/${state.drill.maxReps} · Acertos ${state.drill.hits}`;
   $('play-instruction').textContent = getPlayInstruction(meta.trainType);
+  syncPlayHeroPill(state.player?.jerseyNumber);
   engine?.setupPlay({ type: meta.trainType, difficulty: 0.92, venue: getVenueForCareer(state.career) });
 }
 
@@ -1914,6 +1973,7 @@ function startTrainingPlay(type) {
   $('play-type-badge').textContent = labels[type] || 'TREINO';
   $('play-context-text').textContent = `${v.label} · #${state.player.jerseyNumber}`;
   $('play-instruction').textContent = getPlayInstruction(type);
+  syncPlayHeroPill(state.player?.jerseyNumber);
   engine?.setupPlay({ type, label: labels[type], difficulty: 0.95, venue: v.id });
 }
 
@@ -1944,23 +2004,30 @@ function bindUI() {
     goHome();
   });
   $('btn-start-career').addEventListener('click', () => { audio.unlock(); openCreator(); });
-  $('btn-continue-career').addEventListener('click', () => {
+  const openSavedCareer = () => {
     audio.unlock();
     state.career = loadCareer();
     if (state.career) openCareerHub('agenda');
+  };
+  $('btn-continue-career').addEventListener('click', openSavedCareer);
+  $('saved-career-summary')?.addEventListener('click', openSavedCareer);
+  $('saved-career-summary')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openSavedCareer();
+    }
   });
   $('btn-free-training').addEventListener('click', () => { audio.unlock(); startTraining('attack'); });
 
-  // Creator tabs
+  // Creator tabs (guided stepper 1 → 2 → 3)
   document.querySelectorAll('#screen-creator .tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const targetId = btn.getAttribute('aria-controls');
-      document.querySelectorAll('#screen-creator .tab-btn').forEach((b) => {
-        b.classList.toggle('active', b === btn);
-        b.setAttribute('aria-selected', String(b === btn));
-      });
-      document.querySelectorAll('#screen-creator .tab-panel').forEach((p) => p.classList.toggle('active', p.id === targetId));
-    });
+    btn.addEventListener('click', () => activateCreatorTab(btn.id));
+  });
+  $('btn-creator-next')?.addEventListener('click', () => {
+    const order = ['tab-profile', 'tab-appearance', 'tab-kit'];
+    const cur = order.findIndex((id) => $(id)?.classList.contains('active'));
+    const next = order[Math.min(order.length - 1, Math.max(0, cur) + 1)];
+    activateCreatorTab(next);
   });
 
   // Career Hub 6 tabs

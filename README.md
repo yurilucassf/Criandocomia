@@ -40,6 +40,10 @@ Jogo de carreira de futebol **3D mobile-first** em português, jogado por desliz
 - **Casa 3D Viva:** seu avatar e visitante (Biel/Dona Helena) dentro da casa, mural de até 5 camisas históricas emolduradas, modo **Dia/Noite** (luzes quentes, piscina brilhando, tela gamer e faróis acesos), aba **Barbearia/Visual** ao vivo e **Investimentos** que geram renda passiva semanal.
 - **Mundo Vivo da Carreira (`world-career.js`):** **GingaGram** (seguidores + feed pós-jogo + coletivas/dilemas), seletor de dificuldade (`Casual` / `Craque` / `Lenda`), **Empresários & Agenciamento**, **Química de Dupla** em campo (com reencontro com o Biel na Série A/Europa), **Artilharia & Garçons** da liga, alerta médico com recuperação no Spa/Crioterapia e **Museu / Histórico de Temporadas**.
 
+## Etapa 6 — `v8` (Implementada)
+- **Controle 100% do Seu Atleta & Assistência IA:** você sempre controla apenas o seu jogador (`★ VOCÊ #N`), inclusive em ataques e escanteios. Ao tocar em um companheiro (`⚽`), ele finaliza automaticamente para o gol (gerando sua assistência real!), ou devolve uma **tabela 1-2** (`⇄`) no meio-campo na saída de pressão. Badges maiores e sensíveis ao toque direto no nome do colega.
+- **Nova Navegação UX/UI Mobile (Bottom Navigation Bar):** dock inferior ergonômico com 6 ícones SVG e pontos de notificação ao vivo (`Jornada`, `Treinos`, `Casa 3D`, `Mercado`, `Loja`, `Clube`), cabeçalho compacto de 2 linhas, **Matchday Hero Card** sem rolagem na aba `Jornada`, CTA de retorno prioritário na tela inicial, stepper guiado `1 → 2 → 3` no Criador, paleta **Obsidian Slate & Electric Lime** unificada e transições suaves.
+
 
 ## Executar Localmente
 ```bash

@@ -58,20 +58,23 @@
           </div>
         </header>
 
-        <div id="saved-career-summary" class="saved-strip hidden" aria-live="polite">
+        <div id="saved-career-summary" class="saved-strip hidden" role="button" tabindex="0" aria-label="Continuar carreira salva" aria-live="polite">
           <div>
             <span class="saved-label">Carreira salva</span>
             <strong id="saved-career-name">—</strong>
           </div>
-          <span id="saved-career-meta" class="saved-meta">—</span>
+          <div class="saved-right">
+            <span id="saved-career-meta" class="saved-meta">—</span>
+            <span class="saved-cta">Continuar ›</span>
+          </div>
         </div>
 
         <nav class="title-actions" aria-label="Menu principal">
-          <button id="btn-start-career" class="btn btn-primary" type="button">
-            Iniciar Modo História (Da Rua ao Topo)
-          </button>
           <button id="btn-continue-career" class="btn btn-gold hidden" type="button">
             Continuar Carreira
+          </button>
+          <button id="btn-start-career" class="btn btn-primary" type="button">
+            Iniciar Modo História (Da Rua ao Topo)
           </button>
           <button id="btn-free-training" class="btn btn-secondary" type="button">
             Treino Livre 3D
@@ -82,7 +85,7 @@
         </nav>
 
         <footer class="title-foot">
-          <span>Etapa 5 · Gráficos FC27, Score! Hero 2.0, GingaGram &amp; Mundo Vivo</span>
+          <span>Etapa 6 · Controle 100% Seu Atleta, Assistência IA &amp; Nova UX Mobile</span>
         </footer>
       </div>
     </section>
@@ -100,13 +103,13 @@
       <div class="creator-sheet">
         <div class="tab-bar" role="tablist" aria-label="Categorias de criação">
           <button id="tab-profile" class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="panel-profile">
-            Perfil &amp; Posição
+            1 · Perfil
           </button>
           <button id="tab-appearance" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-appearance">
-            Aparência
+            2 · Aparência
           </button>
           <button id="tab-kit" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-kit">
-            Uniforme
+            3 · Uniforme
           </button>
         </div>
 
@@ -257,8 +260,9 @@
 
         <div class="creator-footer">
           <button id="btn-creator-back" class="btn btn-secondary btn-compact" type="button">Voltar</button>
-          <button id="btn-go-peneira" class="btn btn-primary btn-grow" type="button">
-            Começar na Rua (Cap. 1)
+          <button id="btn-creator-next" class="btn btn-secondary btn-grow" type="button">Próximo →</button>
+          <button id="btn-go-peneira" class="btn btn-primary btn-grow hidden" type="button">
+            Jogar Cap. 1
           </button>
         </div>
       </div>
@@ -328,10 +332,11 @@
     <div id="hud-play" class="hud-play hidden" aria-live="polite">
       <div class="play-top">
         <div class="play-badge-group">
+          <span id="play-hero-pill" class="play-hero-pill">★ VOCÊ #10</span>
           <span id="play-type-badge" class="play-badge">CHUTE</span>
           <span id="play-context-text" class="play-context">Peneira · 18'</span>
         </div>
-        <p id="play-instruction" class="play-instruction">Toque em um companheiro p/ passar ou deslize p/ chutar</p>
+        <p id="play-instruction" class="play-instruction">Toque no colega p/ assistir · Risco chuta</p>
       </div>
 
       <div id="play-event-pill" class="play-event-pill hidden" role="status"></div>
@@ -416,36 +421,24 @@
     <section id="screen-career" class="screen" aria-label="Central da Carreira">
       <div class="career-shell">
         <header class="career-header">
-          <div class="career-player-id">
-            <div class="career-ovr-badge">
-              <span>OVR</span>
-              <strong id="career-ovr">58</strong>
-            </div>
-            <div class="career-id-text">
-              <strong id="career-player-name">—</strong>
-              <span id="career-club-line">—</span>
+          <div class="career-header-top">
+            <div class="career-player-id">
+              <div class="career-ovr-badge">
+                <span>OVR</span>
+                <strong id="career-ovr">58</strong>
+              </div>
+              <div class="career-id-text">
+                <strong id="career-player-name">—</strong>
+                <span id="career-club-line">—</span>
+              </div>
             </div>
           </div>
-          <div class="career-cal">
-            <strong id="career-day-label">Sem. 1 · Seg</strong>
-            <div class="career-energy-pill">
-              <span>Energia</span>
-              <strong id="career-energy-val">100%</strong>
-            </div>
-            <div class="career-wallet-pill">
-              <strong id="career-wallet-val">R$ 1.500</strong>
-            </div>
+          <div class="career-status-strip">
+            <span class="status-pill"><strong id="career-day-label">Sem. 1 · Seg</strong></span>
+            <span class="status-pill energy">⚡ <strong id="career-energy-val">100%</strong></span>
+            <span class="status-pill wallet"><strong id="career-wallet-val">R$ 1.500</strong></span>
           </div>
         </header>
-
-        <div class="career-tabs" role="tablist" aria-label="Abas da carreira">
-          <button id="ctab-agenda" class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="cpanel-agenda">Jornada</button>
-          <button id="ctab-train" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-train">Treinos</button>
-          <button id="ctab-life" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-life">Casa 3D</button>
-          <button id="ctab-market" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-market">Mercado</button>
-          <button id="ctab-shop" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-shop">Loja</button>
-          <button id="ctab-coach" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-coach">Clube</button>
-        </div>
 
         <!-- Live 3D Rotatable House & Garage Viewport (visible only on Casa 3D tab) -->
         <div id="house-3d-viewport" class="house-3d-viewport hidden">
@@ -456,18 +449,9 @@
           <p class="house-drag-hint">Arraste para girar sua Casa &amp; Garagem 3D</p>
         </div>
 
-        <div class="career-scroll">
-          <!-- Tab: Jornada (História + Agenda + GingaGram) -->
+        <div id="career-scroll" class="career-scroll">
+          <!-- Tab: Jornada (Matchday Hero + Urgentes + GingaGram) -->
           <div id="cpanel-agenda" class="tab-panel active" role="tabpanel" aria-labelledby="ctab-agenda">
-            <div id="story-chapter-card" class="story-chapter-card">
-              <div class="story-chapter-head">
-                <span id="story-chapter-badge" class="pos-badge selecao-badge">Cap. 3</span>
-                <button id="btn-open-episode" type="button" class="btn btn-gold btn-mini hidden">Novo Episódio!</button>
-              </div>
-              <h3 id="story-chapter-title">A Promessa da Base</h3>
-              <p id="story-chapter-desc">Primeiro alojamento, rotina de treino sério e a luta pela camisa titular no Sub-20.</p>
-            </div>
-
             <div id="injury-alert-card" class="injury-alert-card hidden">
               <div>
                 <span class="pos-badge injury-badge">Alerta Médico</span>
@@ -484,7 +468,7 @@
               <button id="btn-go-selecao" class="btn btn-gold btn-mini" type="button">Jogar</button>
             </div>
 
-            <div class="fixture-card">
+            <div class="fixture-card matchday-hero-card">
               <div class="fixture-top">
                 <span id="career-div-badge" class="pos-badge">Sub-20</span>
                 <span id="career-fixture-label" class="fixture-round">Rodada 1/14</span>
@@ -499,26 +483,32 @@
                 <span id="career-squad-status" class="status-chip">Rotação (2º Tempo)</span>
                 <span id="career-last-res" class="fixture-last">—</span>
               </div>
+              <div class="inline-energy-row">
+                <div class="energy-head">
+                  <span>Fôlego</span>
+                  <strong id="career-energy-text">100/100</strong>
+                </div>
+                <div class="meter-track"><div id="career-energy-bar" class="meter-fill energy" style="width: 100%"></div></div>
+              </div>
               <div class="segmented difficulty-bar" role="group" aria-label="Nível de dificuldade">
                 <button type="button" class="seg-btn" data-diff="casual">Casual</button>
                 <button type="button" class="seg-btn active" data-diff="craque">Craque</button>
                 <button type="button" class="seg-btn" data-diff="lenda">Lenda</button>
               </div>
-            </div>
-
-            <div class="energy-bar-card">
-              <div class="energy-head">
-                <span>Fôlego Natural (bônus da sua Casa!)</span>
-                <strong id="career-energy-text">100/100</strong>
+              <div class="agenda-actions">
+                <button id="btn-go-match" class="btn btn-primary" type="button">Ir para o Jogo</button>
+                <button id="btn-rest-day" class="btn btn-secondary btn-compact" type="button">Descansar 1 Dia (+22 Energia)</button>
+                <button id="btn-next-season" class="btn btn-gold hidden" type="button">Iniciar Próxima Temporada</button>
               </div>
-              <div class="meter-track"><div id="career-energy-bar" class="meter-fill energy" style="width: 100%"></div></div>
-              <p class="energy-tip">A energia se recupera descansando entre dias. Camas e academias melhores na Casa 3D aumentam sua recuperação!</p>
             </div>
 
-            <div class="agenda-actions">
-              <button id="btn-rest-day" class="btn btn-secondary" type="button">Descansar 1 Dia (+22 Energia)</button>
-              <button id="btn-go-match" class="btn btn-primary" type="button">Ir para o Jogo</button>
-              <button id="btn-next-season" class="btn btn-gold hidden" type="button">Iniciar Próxima Temporada</button>
+            <div id="story-chapter-card" class="story-chapter-card compact-chapter">
+              <div class="story-chapter-head">
+                <span id="story-chapter-badge" class="pos-badge selecao-badge">Cap. 3</span>
+                <button id="btn-open-episode" type="button" class="btn btn-gold btn-mini hidden">Novo Episódio!</button>
+              </div>
+              <h3 id="story-chapter-title">A Promessa da Base</h3>
+              <p id="story-chapter-desc">Primeiro alojamento, rotina de treino sério e a luta pela camisa titular no Sub-20.</p>
             </div>
 
             <div class="season-mini-stats" id="career-mini-stats"></div>
@@ -767,6 +757,48 @@
             </div>
           </div>
         </div>
+
+        <nav class="career-tabs" role="tablist" aria-label="Navegação da carreira">
+          <button id="ctab-agenda" class="tab-btn career-nav-btn active" type="button" role="tab" aria-selected="true" aria-controls="cpanel-agenda">
+            <span class="nav-icon-wrap">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+              <span id="nav-dot-agenda" class="nav-dot hidden" aria-hidden="true"></span>
+            </span>
+            <span class="nav-label">Jornada</span>
+          </button>
+          <button id="ctab-train" class="tab-btn career-nav-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-train">
+            <span class="nav-icon-wrap">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+              <span id="nav-dot-train" class="nav-dot hidden" aria-hidden="true"></span>
+            </span>
+            <span class="nav-label">Treinos</span>
+          </button>
+          <button id="ctab-life" class="tab-btn career-nav-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-life">
+            <span class="nav-icon-wrap">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10"></path><path d="M9 21v-6h6v6"></path></svg>
+            </span>
+            <span class="nav-label">Casa 3D</span>
+          </button>
+          <button id="ctab-market" class="tab-btn career-nav-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-market">
+            <span class="nav-icon-wrap">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 1l4 4-4 4"></path><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><path d="M7 23l-4-4 4-4"></path><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+              <span id="nav-dot-market" class="nav-dot hidden" aria-hidden="true"></span>
+            </span>
+            <span class="nav-label">Mercado</span>
+          </button>
+          <button id="ctab-shop" class="tab-btn career-nav-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-shop">
+            <span class="nav-icon-wrap">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+            </span>
+            <span class="nav-label">Loja</span>
+          </button>
+          <button id="ctab-coach" class="tab-btn career-nav-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-coach">
+            <span class="nav-icon-wrap">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            </span>
+            <span class="nav-label">Clube</span>
+          </button>
+        </nav>
       </div>
     </section>
 

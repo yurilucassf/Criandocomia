@@ -566,6 +566,8 @@ export class Pitch3DEngine {
     this.activeKickKind = 'shot';
     this.kickAnimKind = 'kick';
     this.kickAnimTimer = 0;
+    this.kickAnimActor = null;
+    this.aiActionState = null;
     this.nextShotAirborne = null; // null | 'volley' | 'header' | 'chestTrap' | 'bicycle'
     this.reboundCount = 0;
     this.reboundInfo = { active: false, source: 'gk', gkRecoverTimer: 0, label: '', elapsed: 0 };
@@ -1511,6 +1513,8 @@ export class Pitch3DEngine {
     this.chainPasses = 0;
     this.nextShotAirborne = null;
     this.queuedOneTouch = null;
+    this.kickAnimActor = null;
+    this.aiActionState = null;
     this.heroTouchedInPlay = false;
     this.tackleWonInPlay = false;
     this.aimingElapsed = 0;
@@ -1544,6 +1548,8 @@ export class Pitch3DEngine {
     this.swipePoints = [];
     this.lastLiveMetrics = null;
     this.queuedOneTouch = null;
+    this.kickAnimActor = null;
+    this.aiActionState = null;
     this.replayState.active = false;
     this.clearGestureCanvas();
     this.hideTrajectoryRibbon();
@@ -1591,8 +1597,8 @@ export class Pitch3DEngine {
       this.ballPos.set(0.68, BALL_RADIUS, -1.15);
       this.goalkeeper.visible = false;
       this.crowdExcitement = 0.16;
-      this.camPosGoal.set(0, 1.42, 6.0);
-      this.camLookGoal.set(0, -0.78, -1.0);
+      this.camPosGoal.set(0, 1.35, 9.0);
+      this.camLookGoal.set(0, -1.42, -1.0);
     } else if (newMode === 'matchIdle') {
       this.clearDynamicActors();
       if (this.hero) {
@@ -1731,19 +1737,19 @@ export class Pitch3DEngine {
 
     if (play.type === 'buildup') {
       play.objective = 'zone';
-      play.minPasses = play.minPasses || 2;
+      play.minPasses = 1;
       play.zoneBounds = play.zoneBounds || { minX: -10.5, maxX: 10.5, minZ: -15.5, maxZ: -10.5 };
       this.tacticalZoneGroup.visible = true;
       this.tacticalZoneGroup.position.set(0, 0, -13.0);
 
       this.hero.position.set(0, 0, 1.2);
       this.hero.rotation.y = 0;
-      this.hero.userData.runTargetX = -1.5;
-      this.hero.userData.runTargetZ = -11.8;
+      this.hero.userData.runTargetX = -1.2;
+      this.hero.userData.runTargetZ = -11.4;
 
-      const m8 = this.spawnTeammate(kit, 8, '#be7d52', 'short', -2.7, -5.0, -2.4, -11.8);
-      const m7 = this.spawnTeammate(kit, 7, '#f2c9a8', 'fade', 2.7, -5.4, 2.4, -12.0);
-      const m9 = this.spawnTeammate(kit, 9, '#8e5531', 'mohawk', 0.2, -9.8, 0.0, -13.4);
+      const m8 = this.spawnTeammate(kit, 8, '#be7d52', 'short', -2.7, -5.0, -2.4, -8.4);
+      const m7 = this.spawnTeammate(kit, 7, '#f2c9a8', 'fade', 2.7, -5.4, 2.4, -8.8);
+      const m9 = this.spawnTeammate(kit, 9, '#8e5531', 'mohawk', 0.2, -10.8, 0.0, -13.4);
       this.teamActors = [this.hero, m8, m7, m9];
 
       makeOpp(6, '#dfa97f', -0.7, -3.6, 'presser');
@@ -1774,25 +1780,24 @@ export class Pitch3DEngine {
       this.heroTouchedInPlay = true;
       this.playState = 'aiming';
     } else if (play.type === 'corner') {
-      // Set-piece Corner Kick! Cross into box for header, volley, or bicycle kick!
+      // Corner Kick: YOU (this.hero) take the corner and cross to teammates who finish automatically!
       const side = Math.random() > 0.5 ? 1 : -1;
-      const m8 = this.spawnTeammate(kit, 8, '#dfa97f', 'short', side * 12.6, -15.6, side * 11.4, -14.2);
-      m8.rotation.y = Math.atan2(side * 12.6, -1.8);
-      this.hero.position.set(side * -1.0, 0, -10.8);
-      this.hero.rotation.y = 0;
-      this.hero.userData.runTargetX = side * -0.4;
-      this.hero.userData.runTargetZ = -13.8;
+      this.hero.position.set(side * 12.6, 0, -15.6);
+      this.hero.rotation.y = Math.atan2(side * 12.6, -1.8);
+      this.hero.userData.runTargetX = side * 10.6;
+      this.hero.userData.runTargetZ = -14.2;
 
-      const m9 = this.spawnTeammate(kit, 9, '#be7d52', 'short', side * 1.6, -11.8, side * 1.0, -14.5);
-      const m4 = this.spawnTeammate(kit, 4, '#8e5531', 'fade', -side * 2.4, -12.2, -side * 1.6, -14.4);
-      this.teamActors = [m8, this.hero, m9, m4];
+      const m9 = this.spawnTeammate(kit, 9, '#be7d52', 'short', side * 1.2, -11.6, side * 0.7, -14.4);
+      const m8 = this.spawnTeammate(kit, 8, '#dfa97f', 'short', side * -1.1, -10.8, side * -0.5, -13.9);
+      const m4 = this.spawnTeammate(kit, 4, '#8e5531', 'fade', -side * 2.4, -12.2, -side * 1.6, -14.5);
+      this.teamActors = [this.hero, m9, m8, m4];
 
       makeOpp(3, '#be7d52', side * -0.1, -13.0, 'cover');
       makeOpp(4, '#f2c9a8', side * 2.2, -13.8, 'cover');
       makeOpp(5, '#59331d', -side * 1.9, -13.6, 'cover');
 
-      this.controlledActor = m8;
-      this.heroTouchedInPlay = false;
+      this.controlledActor = this.hero;
+      this.heroTouchedInPlay = true;
       this.playState = 'aiming';
       this.ballPos.set(side * 12.1, BALL_RADIUS, -15.3);
       this.camPosGoal.set(side * 15.8, 6.2, -11.2);
@@ -1864,30 +1869,19 @@ export class Pitch3DEngine {
       this.camPosGoal.set(2.4, 3.65, 3.8);
       this.camLookGoal.set(0, 0.8, -6.5);
     } else {
-      const startAtMate = play.startAt === 'mate' || (play.startAt !== 'hero' && Math.random() < 0.4);
+      // Hero ALWAYS starts in control! Tap a teammate for an instant AI finish (assist!).
       const side = Math.random() > 0.5 ? 1 : -1;
+      this.hero.position.set(side * -0.9, 0, -4.4);
+      this.hero.rotation.y = 0;
+      this.hero.userData.runTargetX = 0;
+      this.hero.userData.runTargetZ = -12.2;
 
-      if (startAtMate) {
-        const m8 = this.spawnTeammate(kit, 8, '#dfa97f', 'short', side * -2.2, -3.0, side * -1.8, -9.2);
-        this.hero.position.set(side * 1.2, 0, -8.8);
-        this.hero.rotation.y = 0;
-        this.hero.userData.runTargetX = side * 0.6;
-        this.hero.userData.runTargetZ = -13.2;
-        const m7 = this.spawnTeammate(kit, 7, '#f2c9a8', 'fade', side * 2.7, -7.2, side * 2.2, -12.4);
-        this.teamActors = [this.hero, m8, m7];
-        this.controlledActor = m8;
-        this.heroTouchedInPlay = false;
-      } else {
-        this.hero.position.set(side * -0.9, 0, -4.4);
-        this.hero.rotation.y = 0;
-        this.hero.userData.runTargetX = 0;
-        this.hero.userData.runTargetZ = -12.2;
-        const m9 = this.spawnTeammate(kit, 9, '#be7d52', 'short', side * 2.5, -8.6, side * 1.6, -13.2);
-        const m11 = this.spawnTeammate(kit, 11, '#dfa97f', 'fade', side * -2.6, -8.2, side * -1.9, -13.0);
-        this.teamActors = [this.hero, m9, m11];
-        this.controlledActor = this.hero;
-        this.heroTouchedInPlay = true;
-      }
+      const m9 = this.spawnTeammate(kit, 9, '#be7d52', 'short', side * 2.4, -8.6, side * 1.5, -13.4);
+      const m7 = this.spawnTeammate(kit, 7, '#f2c9a8', 'fade', side * -2.6, -8.0, side * -1.8, -13.1);
+      const m8 = this.spawnTeammate(kit, 8, '#dfa97f', 'short', side * 0.8, -6.2, side * 0.4, -11.8);
+      this.teamActors = [this.hero, m9, m7, m8];
+      this.controlledActor = this.hero;
+      this.heroTouchedInPlay = true;
 
       makeOpp(3, '#be7d52', side * -1.8, -9.6, 'cover');
       makeOpp(4, '#f2c9a8', side * 2.4, -10.8, 'cover');
@@ -1977,13 +1971,14 @@ export class Pitch3DEngine {
 
   findTappedTeammate(clientX, clientY) {
     let best = null;
-    let bestPx = 58;
+    let bestPx = 68;
     for (const actor of this.teamActors) {
       if (actor === this.controlledActor) continue;
-      const headPt = new THREE.Vector3(actor.position.x, 1.0, actor.position.z);
-      const sp = this.projectWorldToScreen(headPt);
-      if (!sp) continue;
-      const d = Math.hypot(clientX - sp.x, clientY - sp.y);
+      const spTorso = this.projectWorldToScreen(new THREE.Vector3(actor.position.x, 1.05, actor.position.z));
+      const spBadge = this.projectWorldToScreen(new THREE.Vector3(actor.position.x, 2.15, actor.position.z));
+      let d = Infinity;
+      if (spTorso) d = Math.min(d, Math.hypot(clientX - spTorso.x, clientY - spTorso.y));
+      if (spBadge) d = Math.min(d, Math.hypot(clientX - spBadge.x, clientY - spBadge.y));
       if (d < bestPx) {
         bestPx = d;
         best = actor;
@@ -1993,7 +1988,7 @@ export class Pitch3DEngine {
 
     const hitGround = this.raycastScreenPoint(clientX, clientY, this._groundPlane);
     if (hitGround) {
-      let bestM = 2.4;
+      let bestM = 2.8;
       for (const actor of this.teamActors) {
         if (actor === this.controlledActor) continue;
         const d = Math.hypot(hitGround.x - actor.position.x, hitGround.z - actor.position.z);
@@ -2329,9 +2324,11 @@ export class Pitch3DEngine {
     }
   }
 
-  fireBall(vel, omega, kind, targetActor, passTargetVec, speedKmh, curvePct, styleTag = 'shot', isOneTouch = false) {
-    this.lastKickerActor = this.controlledActor;
-    if (this.controlledActor === this.hero) this.heroTouchedInPlay = true;
+  fireBall(vel, omega, kind, targetActor, passTargetVec, speedKmh, curvePct, styleTag = 'shot', isOneTouch = false, kickerOverride = null) {
+    const kicker = kickerOverride || this.controlledActor || this.hero;
+    this.lastKickerActor = kicker;
+    this.kickAnimActor = kicker;
+    if (kicker === this.hero) this.heroTouchedInPlay = true;
     this.activeKickKind = kind;
     this.passTargetActor = targetActor;
     if (passTargetVec) this.passTarget.copy(passTargetVec);
@@ -2380,14 +2377,16 @@ export class Pitch3DEngine {
       }
       if (reaches || kind === 'shot') {
         const diff = this.currentPlay?.difficulty || 1.0;
-        const spread = (this.currentPlay?.type === 'penalty' ? 2.2 : 1.25 / Math.max(0.85, diff * 0.95)) + (curvePct / 100) * 0.9;
+        const isAssistedFinish = kicker !== this.hero && this.previousPasserActor === this.hero;
+        let spread = (this.currentPlay?.type === 'penalty' ? 2.2 : 1.25 / Math.max(0.85, diff * 0.95)) + (curvePct / 100) * 0.9;
+        if (isAssistedFinish) spread *= 1.45;
         const tgtX = clamp(predX + (Math.random() - 0.5) * spread, -GOAL_WIDTH * 0.48, GOAL_WIDTH * 0.48);
         this.gkState = {
           active: true,
           startX: this.goalkeeper.position.x,
           targetX: tgtX,
           targetY: predY,
-          delay: Math.min(0.11, arrivalT * 0.16),
+          delay: Math.min(0.11, arrivalT * 0.16) + (isAssistedFinish ? 0.09 : 0),
           elapsed: 0,
           duration: clamp(arrivalT * 0.84, 0.22, 0.85),
           diveDirX: tgtX - this.goalkeeper.position.x,
@@ -2401,6 +2400,100 @@ export class Pitch3DEngine {
     this.audio?.setCrowdTension(kind === 'shot' ? 0.84 : 0.62);
     this.spawnTurfBurst(this.ballPos.clone(), 10);
     this.callbacks.onKickTelemetry?.({ speedKmh, curvePct });
+  }
+
+  executeTeammateAiFinish(shooter, aerialType = null) {
+    if (!shooter) return;
+    // User ALWAYS stays locked to their own created athlete!
+    this.controlledActor = this.hero;
+    this.previousPasserActor = this.hero;
+
+    const launchY = aerialType === 'header' ? 1.55 : (aerialType === 'bicycle' || aerialType === 'volley') ? 1.15 : BALL_RADIUS;
+    this.ballPos.set(shooter.position.x, launchY, shooter.position.z - 0.55);
+
+    const gkX = this.goalkeeper?.position.x || 0;
+    const gkZ = this.goalkeeper?.position.z ?? (GOAL_Z + 0.55);
+    const aimSide = Math.abs(gkX) > 0.25 ? -Math.sign(gkX) : (shooter.position.x >= 0 ? -1 : 1);
+    const isGkOut = gkZ > GOAL_Z + 1.85 && shooter.position.z > -12.5;
+    const targetX = clamp(aimSide * (2.05 + Math.random() * 0.65), -2.85, 2.85);
+    const targetY = isGkOut
+      ? 1.95
+      : aerialType === 'header'
+        ? 1.28
+        : (aerialType === 'bicycle' || aerialType === 'volley')
+          ? 1.58
+          : (0.95 + Math.random() * 0.95);
+
+    const dx = targetX - this.ballPos.x;
+    const dz = (GOAL_Z - 0.25) - this.ballPos.z;
+    const dist = Math.hypot(dx, dz);
+    const flightT = isGkOut ? clamp(dist / 12.5, 0.62, 1.05) : clamp(dist / 23.5, 0.28, 0.68);
+    const vx = (dx / flightT) * (1 + 0.5 * AIR_DRAG * flightT);
+    const vz = (dz / flightT) * (1 + 0.5 * AIR_DRAG * flightT);
+    const vy = ((targetY - this.ballPos.y) + 0.5 * GRAVITY * flightT * flightT) / flightT;
+
+    this.nextShotAirborne = (aerialType && aerialType !== 'chestTrap') ? aerialType : null;
+    shooter.rotation.y = Math.atan2(-dx, -dz);
+    const speedKmh = Math.round(Math.hypot(vx, vy * 0.4, vz) * 3.6);
+    this.fireBall(
+      new THREE.Vector3(vx, vy, vz),
+      new THREE.Vector3(isGkOut ? 2.5 : 0.6, aimSide * 2.2, 0),
+      'shot',
+      null,
+      new THREE.Vector3(targetX, targetY, GOAL_Z),
+      speedKmh,
+      18,
+      isGkOut ? 'chip' : 'shot',
+      true,
+      shooter
+    );
+  }
+
+  executeTeammateWallPass(passer) {
+    if (!passer || !this.hero) return;
+    this.controlledActor = this.hero;
+    this.previousPasserActor = passer;
+
+    const tx = clamp(this.hero.position.x * 0.7, -6.5, 6.5);
+    const tz = clamp(Math.min(this.hero.position.z - 2.6, passer.position.z - 1.8), GOAL_Z + 3.2, -3.5);
+    this.hero.userData.runTargetX = tx;
+    this.hero.userData.runTargetZ = tz;
+
+    this.ballPos.set(passer.position.x, BALL_RADIUS, passer.position.z - 0.5);
+    const dx = tx - this.ballPos.x;
+    const dz = tz - this.ballPos.z;
+    const dist = Math.hypot(dx, dz);
+
+    const segA = { x: this.ballPos.x, y: 0, z: this.ballPos.z };
+    const segB = { x: tx, y: 0, z: tz };
+    const blocked = this.opponents.some((def) => {
+      const p = { x: def.position.x, y: 0, z: def.position.z };
+      if (Math.hypot(p.x - segA.x, p.z - segA.z) < 0.7) return false;
+      return pointToSegmentDistSq(p, segA, segB) < 1.65 * 1.65;
+    });
+
+    const flightT = blocked ? clamp(dist / 7.8, 0.92, 1.32) : clamp(dist / 13.5, 0.36, 0.92);
+    const vx = (dx / flightT) * (1 + 0.5 * AIR_DRAG * flightT);
+    const vz = (dz / flightT) * (1 + 0.5 * AIR_DRAG * flightT);
+    const vy = blocked
+      ? 0.5 * GRAVITY * flightT * (1 + 0.5 * AIR_DRAG * flightT) + 0.65
+      : clamp(0.5 * GRAVITY * flightT * 0.3, 1.25, 2.8);
+
+    passer.rotation.y = Math.atan2(-dx, -dz);
+    const speedKmh = Math.round(Math.hypot(vx, vy * 0.4, vz) * 3.6);
+    this.fireBall(
+      new THREE.Vector3(vx, vy, vz),
+      new THREE.Vector3(1.2, 0, 0),
+      'pass',
+      this.hero,
+      new THREE.Vector3(tx, 0, tz),
+      speedKmh,
+      12,
+      'pass',
+      true,
+      passer
+    );
+    this.callbacks.onPlayEvent?.({ type: 'wallPass', text: `TABELA! #${passer.userData.label} devolveu pra você!` });
   }
 
   advanceTacticalRunsAfterPass(receiver) {
@@ -2693,15 +2786,14 @@ export class Pitch3DEngine {
             return;
           }
         }
-        // Pass reception check (ANY team actor except kicker!)
+        // Pass reception check (user ONLY ever controls this.hero!)
         for (const receiver of this.teamActors) {
           if (receiver === this.lastKickerActor) continue;
           const dist = Math.hypot(this.ballPos.x - receiver.position.x, this.ballPos.z - receiver.position.z);
           if (dist < 1.48 && this.ballPos.y < 2.25) {
             this.chainPasses += 1;
             this.previousPasserActor = this.lastKickerActor;
-            this.controlledActor = receiver;
-            if (receiver === this.hero) this.heroTouchedInPlay = true;
+            this.controlledActor = this.hero;
 
             const ballY = this.ballPos.y;
             const inBox = receiver.position.z < -9.5;
@@ -2710,7 +2802,6 @@ export class Pitch3DEngine {
                 : ballY > 0.9 && inBox ? 'volley'
                   : ballY > 1.15 ? 'chestTrap'
                     : null;
-            this.nextShotAirborne = aerialType === 'chestTrap' ? null : aerialType;
             receiver.userData.trapTimer = 0.28;
             receiver.userData.trapPose = aerialType === 'chestTrap' ? 'chestTrap' : 'trap';
             this.passTargetActor = null;
@@ -2722,7 +2813,7 @@ export class Pitch3DEngine {
             const zb = this.currentPlay?.zoneBounds;
             if (
               this.currentPlay?.objective === 'zone' &&
-              this.chainPasses >= (this.currentPlay.minPasses || 2) &&
+              this.chainPasses >= (this.currentPlay.minPasses || 1) &&
               zb &&
               receiver.position.x >= zb.minX && receiver.position.x <= zb.maxX &&
               receiver.position.z >= zb.minZ && receiver.position.z <= zb.maxZ
@@ -2732,7 +2823,7 @@ export class Pitch3DEngine {
               this.resolvePlayOutcome({
                 outcome: 'buildup',
                 title: 'LINHA QUEBRADA!',
-                subtitle: `Saída de pressão perfeita (${this.chainPasses} passes)!`,
+                subtitle: `Saída de pressão perfeita (${this.chainPasses} passe${this.chainPasses > 1 ? 's' : ''})!`,
                 ratingDelta: 0.75,
                 scoutDelta: 15,
                 energyDelta: -5,
@@ -2741,40 +2832,65 @@ export class Pitch3DEngine {
               return;
             }
 
-            this.placeBallAtActor(receiver);
-            this.advanceTacticalRunsAfterPass(receiver);
+            if (receiver === this.hero) {
+              // Hero receives a 1-2 wall-pass return!
+              this.heroTouchedInPlay = true;
+              this.nextShotAirborne = aerialType === 'chestTrap' ? null : aerialType;
+              this.placeBallAtActor(receiver);
+              this.advanceTacticalRunsAfterPass(receiver);
 
-            // Score! Hero 2.0: Execute queued ONE-TOUCH pass or shot immediately!
-            if (this.queuedOneTouch) {
-              const q = this.queuedOneTouch;
-              this.queuedOneTouch = null;
+              if (this.queuedOneTouch) {
+                const q = this.queuedOneTouch;
+                this.queuedOneTouch = null;
+                this.playState = 'aiming';
+                if (q.kind === 'pass' && q.targetActor && q.targetActor !== receiver) {
+                  this.callbacks.onPlayEvent?.({ type: 'oneTouch', text: 'TOQUE DE PRIMEIRA!' });
+                  this.launchSmartPassToActor(q.targetActor, Boolean(q.forceLoft));
+                  return;
+                }
+                if (q.metrics) {
+                  const intent = this.resolveSwipeIntent(q.metrics);
+                  const traj = this.computeTrajectory(q.metrics, intent);
+                  this.callbacks.onPlayEvent?.({ type: 'oneTouch', text: intent.kind === 'shot' ? 'BATEU DE PRIMEIRA!' : 'TOQUE DE PRIMEIRA!' });
+                  this.fireBall(traj.vel, traj.omega, intent.kind, intent.targetActor, traj.target, traj.speedKmh, traj.curvePct, traj.style, true);
+                  return;
+                }
+              }
+
+              this.frameCameraBehindActor(receiver);
               this.playState = 'aiming';
-              if (q.kind === 'pass' && q.targetActor && q.targetActor !== receiver) {
-                this.callbacks.onPlayEvent?.({ type: 'oneTouch', text: 'TOQUE DE PRIMEIRA!' });
-                this.launchSmartPassToActor(q.targetActor, Boolean(q.forceLoft));
-                return;
-              }
-              if (q.metrics) {
-                const intent = this.resolveSwipeIntent(q.metrics);
-                const traj = this.computeTrajectory(q.metrics, intent);
-                this.callbacks.onPlayEvent?.({ type: 'oneTouch', text: intent.kind === 'shot' ? 'BATEU DE PRIMEIRA!' : 'TOQUE DE PRIMEIRA!' });
-                this.fireBall(traj.vel, traj.omega, intent.kind, intent.targetActor, traj.target, traj.speedKmh, traj.curvePct, traj.style, true);
-                return;
-              }
+              this.aimingElapsed = 0;
+              this.syncTacticalRingsAndArrows();
+              this.callbacks.onPlayStateChange?.('aiming');
+              this.callbacks.onPlayEvent?.({
+                type: 'passReceived',
+                text: 'DOMINOU NA TABELA! Passe ou chute!'
+              });
+              return;
             }
 
-            this.frameCameraBehindActor(receiver);
-            this.playState = 'aiming';
-            this.aimingElapsed = 0;
-            this.syncTacticalRingsAndArrows();
-            this.callbacks.onPlayStateChange?.('aiming');
+            // Teammate received YOUR pass! Control stays on this.hero while teammate acts autonomously!
+            this.queuedOneTouch = null;
+            this.teamRings.forEach((r) => { r.visible = false; });
+            this.teamArrows.forEach((a) => { a.visible = false; });
+            this.hideTrajectoryRibbon();
+
             const mateTag = receiver.userData.partnerName ? `#${receiver.userData.label} ${receiver.userData.partnerName}` : `#${receiver.userData.label}`;
-            this.callbacks.onPlayEvent?.({
-              type: 'passReceived',
-              text: receiver.userData.isHero
-                ? (aerialType === 'header' || aerialType === 'bicycle' ? 'BOLA ALTA! Chute p/ cabecear ou bicicleta!' : 'DOMINOU! Finalize ou passe!')
-                : `${mateTag} recebeu! Chute (assistência!) ou toque!`
-            });
+            if (this.currentPlay?.objective === 'zone') {
+              this.hero.userData.runTargetX = clamp(this.hero.position.x * 0.65, -5.5, 5.5);
+              this.hero.userData.runTargetZ = clamp(this.hero.position.z - 5.4, -11.5, -4.0);
+              this.placeBallAtActor(receiver);
+              this.playState = 'ai_action';
+              this.aiActionState = { actor: receiver, kind: 'wall_pass', timer: 0.22, aerialType };
+              this.callbacks.onPlayEvent?.({ type: 'wallPassSetup', text: `${mateTag} prepara a tabela!` });
+              return;
+            }
+
+            const isImmediateAir = aerialType === 'bicycle' || aerialType === 'header' || aerialType === 'volley';
+            if (!isImmediateAir) this.placeBallAtActor(receiver);
+            this.playState = 'ai_action';
+            this.aiActionState = { actor: receiver, kind: 'finish', timer: isImmediateAir ? 0.04 : 0.16, aerialType };
+            this.callbacks.onPlayEvent?.({ type: 'teammateFinish', text: `${mateTag} VAI FINALIZAR!` });
             return;
           }
         }
@@ -3026,15 +3142,22 @@ export class Pitch3DEngine {
 
     if (bestD < 1.08 && this.ballPos.y < 1.45 && this.reboundInfo.elapsed > 0.2) {
       this.reboundRing.visible = false;
-      this.controlledActor = winner;
-      if (winner === this.hero) this.heroTouchedInPlay = true;
-      this.placeBallAtActor(winner);
-      this.advanceTacticalRunsAfterPass(winner);
-      this.frameCameraBehindActor(winner);
-      this.playState = 'aiming';
-      this.syncTacticalRingsAndArrows();
-      this.callbacks.onPlayStateChange?.('aiming');
-      this.callbacks.onPlayEvent?.({ type: 'reboundWon', text: 'SOBROU! Defina o passe ou chute!' });
+      this.controlledActor = this.hero;
+      if (winner === this.hero) {
+        this.heroTouchedInPlay = true;
+        this.placeBallAtActor(winner);
+        this.advanceTacticalRunsAfterPass(winner);
+        this.frameCameraBehindActor(winner);
+        this.playState = 'aiming';
+        this.syncTacticalRingsAndArrows();
+        this.callbacks.onPlayStateChange?.('aiming');
+        this.callbacks.onPlayEvent?.({ type: 'reboundWon', text: 'SOBROU PRA VOCÊ! Chute ou passe!' });
+      } else {
+        if (this.lastKickerActor === this.hero) this.previousPasserActor = this.hero;
+        const mateTag = winner.userData.partnerName ? `#${winner.userData.label} ${winner.userData.partnerName}` : `#${winner.userData.label}`;
+        this.callbacks.onPlayEvent?.({ type: 'reboundFinish', text: `${mateTag} PEGOU O REBOTE!` });
+        this.executeTeammateAiFinish(winner, this.ballPos.y > 0.85 ? 'volley' : null);
+      }
       return;
     }
 
@@ -3213,6 +3336,9 @@ export class Pitch3DEngine {
       const side = this.replayState.goalSide || 1;
       this.camPosGoal.set(side * 5.2, 1.8, GOAL_Z - 3.6);
       this.camLookGoal.set(this.ballPos.x * 0.4, Math.max(1.0, this.ballPos.y * 0.7), -12);
+    } else if (this.mode === 'play' && this.playState === 'ai_action') {
+      this.camPosGoal.set(this.ballPos.x * 0.42, 4.4, this.ballPos.z + 9.2);
+      this.camLookGoal.set(this.ballPos.x * 0.45, 0.8, GOAL_Z);
     } else if (this.mode === 'play' && this.playState === 'flight') {
       this.camPosGoal.set(this.ballPos.x * 0.42, Math.max(3.8, this.ballPos.y + 2.6), this.ballPos.z + 8.6);
       this.camLookGoal.set(this.ballPos.x * 0.52, Math.max(0.6, this.ballPos.y * 0.55), GOAL_Z);
@@ -3298,10 +3424,16 @@ export class Pitch3DEngine {
         animatePlayerPose(actor, 'idle', this.time);
       } else if (this.mode === 'play' && this.playState === 'resolved' && this.goalTriggered) {
         animatePlayerPose(actor, 'celebrate', this.time);
+        if (this.lastKickerActor && this.lastKickerActor !== actor) {
+          animatePlayerPose(this.lastKickerActor, 'celebrate', this.time);
+        }
       } else if (this.kickAnimTimer > 0) {
         this.kickAnimTimer += rawDt * 3.1;
-        animatePlayerPose(actor, this.kickAnimKind, this.time, Math.min(1, this.kickAnimTimer));
-        if (this.kickAnimTimer >= 1.2) this.kickAnimTimer = 0;
+        animatePlayerPose(this.kickAnimActor || actor, this.kickAnimKind, this.time, Math.min(1, this.kickAnimTimer));
+        if (this.kickAnimTimer >= 1.2) {
+          this.kickAnimTimer = 0;
+          this.kickAnimActor = null;
+        }
       } else if (this.playState === 'aiming') {
         if ((actor.userData.trapTimer || 0) > 0) {
           actor.userData.trapTimer -= rawDt;
@@ -3313,6 +3445,40 @@ export class Pitch3DEngine {
         animatePlayerPose(actor, 'tackle', this.time);
       } else {
         animatePlayerPose(actor, 'idle', this.time);
+      }
+    }
+
+    // Autonomous teammate AI trap -> finish or 1-2 wall-pass!
+    if (this.mode === 'play' && this.playState === 'ai_action' && this.aiActionState) {
+      this.aiActionState.timer -= dt;
+      const aiActor = this.aiActionState.actor;
+      if (aiActor) {
+        const dx = -aiActor.position.x;
+        const dz = GOAL_Z - aiActor.position.z;
+        const tgtYaw = Math.atan2(-dx, -dz);
+        aiActor.rotation.y += (tgtYaw - aiActor.rotation.y) * Math.min(1, rawDt * 12);
+        animatePlayerPose(aiActor, aiActor.userData.trapPose || 'trap', this.time, 0.5);
+      }
+      if (this.aiActionState.kind === 'wall_pass' && this.hero) {
+        const tx = this.hero.userData.runTargetX ?? this.hero.position.x;
+        const tz = this.hero.userData.runTargetZ ?? (this.hero.position.z - 4);
+        const hdx = tx - this.hero.position.x;
+        const hdz = tz - this.hero.position.z;
+        const hd = Math.hypot(hdx, hdz);
+        if (hd > 0.2) {
+          const step = Math.min(5.4 * dt, hd);
+          this.hero.position.x += (hdx / hd) * step;
+          this.hero.position.z += (hdz / hd) * step;
+          this.hero.rotation.y = Math.atan2(-hdx, -hdz);
+          this.hero.userData.stridePhase = (this.hero.userData.stridePhase || 0) + step * 3.5;
+          animatePlayerPose(this.hero, 'run', this.time);
+        }
+      }
+      if (this.aiActionState.timer <= 0) {
+        const act = this.aiActionState;
+        this.aiActionState = null;
+        if (act.kind === 'wall_pass') this.executeTeammateWallPass(act.actor);
+        else this.executeTeammateAiFinish(act.actor, act.aerialType);
       }
     }
 
@@ -3420,12 +3586,14 @@ export class Pitch3DEngine {
     ctx.scale(dpr, dpr);
     const screenW = this.canvas.clientWidth || 390;
 
-    // 1. Draw crisp Score! Hero clickable teammate badges during 'aiming' (named chemistry!)
-    if ((this.playState === 'aiming' || (this.playState === 'flight' && this.activeKickKind === 'pass')) && this.currentPlay?.type !== 'tackle') {
+    // 1. Role-aware clickable teammate badges (tap to assist AI finish or 1-2 wall-pass!)
+    const canQueueHere = this.playState === 'flight' && this.activeKickKind === 'pass' && this.passTargetActor === this.hero;
+    if ((this.playState === 'aiming' || canQueueHere) && this.currentPlay?.type !== 'tackle') {
       ctx.font = '800 10.5px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
+      const isZone = this.currentPlay?.objective === 'zone';
       for (const actor of this.teamActors) {
         if (actor === this.controlledActor) continue;
         if (this.playState === 'flight' && actor === this.passTargetActor) continue;
@@ -3433,27 +3601,29 @@ export class Pitch3DEngine {
         const sp = this.projectWorldToScreen(headPt);
         if (!sp) continue;
         const shortName = actor.userData.partnerName ? ` ${String(actor.userData.partnerName).slice(0, 7).toUpperCase()}` : '';
-        const txt = actor.userData.isHero ? `★ VOCÊ #${actor.userData.label}` : `#${actor.userData.label}${shortName}`;
-        const tw = ctx.measureText(txt).width + 12;
+        const icon = isZone ? (actor.position.z <= -9.2 ? '🎯' : '⇄') : '⚽';
+        const txt = actor.userData.isHero ? `★ VOCÊ #${actor.userData.label}` : `${icon} #${actor.userData.label}${shortName}`;
+        const tw = ctx.measureText(txt).width + 14;
         const bx = clamp(sp.x, tw * 0.5 + 8, screenW - tw * 0.5 - 8);
-        ctx.fillStyle = actor.userData.isHero ? 'rgba(250, 204, 21, 0.94)' : 'rgba(15, 23, 42, 0.88)';
-        ctx.strokeStyle = actor.userData.isHero ? '#0f172a' : '#38bdf8';
-        ctx.lineWidth = 1.5;
+        const inZone = isZone && actor.position.z <= -9.2;
+        ctx.fillStyle = actor.userData.isHero ? 'rgba(250, 204, 21, 0.95)' : inZone ? 'rgba(20, 83, 45, 0.92)' : 'rgba(11, 18, 32, 0.9)';
+        ctx.strokeStyle = actor.userData.isHero ? '#0f172a' : inZone ? '#a3e635' : isZone ? '#38bdf8' : '#a3e635';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.roundRect(bx - tw * 0.5, sp.y - 10.5, tw, 21, 10.5);
+        ctx.roundRect(bx - tw * 0.5, sp.y - 11.5, tw, 23, 11.5);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = actor.userData.isHero ? '#0f172a' : '#f8fafc';
         ctx.fillText(txt, bx, sp.y + 0.5);
       }
 
-      if (this.playState === 'aiming' && this.currentPlay?.objective === 'zone') {
+      if (this.playState === 'aiming' && isZone) {
         const zp = this.projectWorldToScreen(new THREE.Vector3(0, 0.4, -13.0));
         if (zp) {
-          const zTxt = `ZONA ALVO · ${this.chainPasses}/${this.currentPlay.minPasses || 2} PASSES`;
+          const zTxt = `ZONA ALVO · PASSE 🎯 OU TABELA ⇄`;
           const zw = ctx.measureText(zTxt).width + 18;
           const zx = clamp(zp.x, zw * 0.5 + 8, screenW - zw * 0.5 - 8);
-          ctx.fillStyle = 'rgba(11, 18, 32, 0.84)';
+          ctx.fillStyle = 'rgba(11, 18, 32, 0.88)';
           ctx.strokeStyle = '#a3e635';
           ctx.lineWidth = 1.8;
           ctx.beginPath();
@@ -3466,8 +3636,8 @@ export class Pitch3DEngine {
       }
     }
 
-    // 1b. Queued one-touch badge during pass flight
-    if (this.queuedOneTouch && this.playState === 'flight') {
+    // 1b. Queued one-touch badge during return wall-pass flight to Hero
+    if (this.queuedOneTouch && this.playState === 'flight' && this.passTargetActor === this.hero) {
       const qTxt = this.queuedOneTouch.kind === 'shot' ? '⚡ CHUTE DE PRIMEIRA' : '⚡ PASSE DE PRIMEIRA';
       ctx.font = '800 11px system-ui, -apple-system, sans-serif';
       const qw = ctx.measureText(qTxt).width + 18;
@@ -3535,7 +3705,7 @@ export class Pitch3DEngine {
         this.lastDragX = e.clientX;
         return;
       }
-      const canQueueOneTouch = this.playState === 'flight' && this.activeKickKind === 'pass' && this.currentPlay?.type !== 'tackle';
+      const canQueueOneTouch = this.playState === 'flight' && this.activeKickKind === 'pass' && this.passTargetActor === this.hero && this.currentPlay?.type !== 'tackle';
       if (this.mode === 'play' && (this.playState === 'aiming' || this.playState === 'ready' || canQueueOneTouch)) {
         this.isDrawing = true;
         this.pointerDownTime = performance.now();
@@ -3554,7 +3724,7 @@ export class Pitch3DEngine {
         return;
       }
       if (!this.isDrawing || this.mode !== 'play') return;
-      const canQueueOneTouch = this.playState === 'flight' && this.activeKickKind === 'pass' && this.currentPlay?.type !== 'tackle';
+      const canQueueOneTouch = this.playState === 'flight' && this.activeKickKind === 'pass' && this.passTargetActor === this.hero && this.currentPlay?.type !== 'tackle';
       if (this.playState !== 'aiming' && this.playState !== 'ready' && !canQueueOneTouch) return;
       this.swipePoints.push({ x: e.clientX, y: e.clientY, t: performance.now() });
       if (this.currentPlay?.type !== 'tackle' && this.swipePoints.length >= 3) {
@@ -3587,11 +3757,11 @@ export class Pitch3DEngine {
 
       const metrics = pts.length >= 2 ? this.computeSwipeMetrics(pts) : { arcLength: 0, last: { x: e.clientX, y: e.clientY } };
 
-      // One-touch queuing while a pass is in mid-air!
-      if (this.playState === 'flight' && this.activeKickKind === 'pass') {
+      // One-touch queuing strictly when a return wall-pass is heading to YOU (this.hero)!
+      if (this.playState === 'flight' && this.activeKickKind === 'pass' && this.passTargetActor === this.hero) {
         if (metrics.arcLength < 22) {
           const tapped = this.findTappedTeammate(e.clientX, e.clientY);
-          if (tapped && tapped !== this.passTargetActor) {
+          if (tapped && tapped !== this.hero) {
             this.queuedOneTouch = { kind: 'pass', targetActor: tapped, forceLoft: holdMs >= 250 };
             this.callbacks.onPlayEvent?.({ type: 'oneTouchQueued', text: 'DE PRIMEIRA ENGATILHADO!' });
           }

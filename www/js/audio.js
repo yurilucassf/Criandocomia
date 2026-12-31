@@ -280,4 +280,75 @@ export class StadiumAudio {
       osc.stop(now + 1.6);
     });
   }
+
+  playUiTick(freq = 640) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.18, now + 0.025);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.045, now + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+    osc.connect(gain);
+    gain.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.04);
+  }
+
+  playHeartbeat() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    [
+      { t: 0, f: 56, g: 0.24 },
+      { t: 0.18, f: 62, g: 0.18 }
+    ].forEach((beat) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(beat.f, now + beat.t);
+      osc.frequency.exponentialRampToValueAtTime(34, now + beat.t + 0.13);
+      gain.gain.setValueAtTime(0.001, now + beat.t);
+      gain.gain.linearRampToValueAtTime(beat.g, now + beat.t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + beat.t + 0.14);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(now + beat.t);
+      osc.stop(now + beat.t + 0.16);
+    });
+  }
+
+  playContractStamp(accepted = true) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Paper thump impact
+    const thump = this.ctx.createOscillator();
+    const tGain = this.ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(accepted ? 140 : 112, now);
+    thump.frequency.exponentialRampToValueAtTime(38, now + 0.12);
+    tGain.gain.setValueAtTime(0.42, now);
+    tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    thump.connect(tGain);
+    tGain.connect(this.master);
+    thump.start(now);
+    thump.stop(now + 0.16);
+
+    const chord = accepted ? [392.0, 493.88, 587.33] : [196.0, 185.0];
+    chord.forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + 0.03 + idx * 0.045);
+      gain.gain.setValueAtTime(0.001, now + 0.03 + idx * 0.045);
+      gain.gain.linearRampToValueAtTime(accepted ? 0.08 : 0.07, now + 0.06 + idx * 0.045);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (accepted ? 0.56 : 0.34));
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(now + 0.03 + idx * 0.045);
+      osc.stop(now + 0.6);
+    });
+  }
 }

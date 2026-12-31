@@ -60,12 +60,12 @@
 
         <div id="saved-career-summary" class="saved-strip hidden" role="button" tabindex="0" aria-label="Continuar carreira salva" aria-live="polite">
           <div>
-            <span class="saved-label">Carreira salva</span>
+            <span class="saved-label">Continuar Carreira</span>
             <strong id="saved-career-name">—</strong>
           </div>
           <div class="saved-right">
             <span id="saved-career-meta" class="saved-meta">—</span>
-            <span class="saved-cta">Continuar ›</span>
+            <span class="saved-cta">Jogar ›</span>
           </div>
         </div>
 
@@ -85,31 +85,32 @@
         </nav>
 
         <footer class="title-foot">
-          <span>Etapa 6 · Controle 100% Seu Atleta, Assistência IA &amp; Nova UX Mobile</span>
+          <span>GingaSwipe · Da Rua ao Topo do Futebol Mundial</span>
         </footer>
       </div>
     </section>
 
-    <!-- SCREEN 2: PLAYER CREATOR (Top 42% live 3D model, bottom 58% controls) -->
+    <!-- SCREEN 2: PLAYER CREATOR (Top 38% live 3D model, bottom 62% controls) -->
     <section id="screen-creator" class="screen" aria-label="Criação do jogador">
       <div id="creator-viewport" class="creator-viewport">
         <div class="creator-viewport-top">
           <h2 class="creator-title">Monte seu Atleta</h2>
           <span id="creator-pos-badge" class="pos-badge">CA</span>
+          <span id="creator-archetype" class="creator-archetype">Matador de Área</span>
         </div>
-        <p class="drag-hint">Arraste no gramado para girar 360°</p>
+        <p class="drag-hint">Arraste o atleta para girar 360°</p>
       </div>
 
       <div class="creator-sheet">
         <div class="tab-bar" role="tablist" aria-label="Categorias de criação">
           <button id="tab-profile" class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="panel-profile">
-            1 · Perfil
+            Perfil
           </button>
           <button id="tab-appearance" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-appearance">
-            2 · Aparência
+            Aparência
           </button>
           <button id="tab-kit" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-kit">
-            3 · Uniforme
+            Uniforme
           </button>
         </div>
 
@@ -260,9 +261,8 @@
 
         <div class="creator-footer">
           <button id="btn-creator-back" class="btn btn-secondary btn-compact" type="button">Voltar</button>
-          <button id="btn-creator-next" class="btn btn-secondary btn-grow" type="button">Próximo →</button>
-          <button id="btn-go-peneira" class="btn btn-primary btn-grow hidden" type="button">
-            Jogar Cap. 1
+          <button id="btn-go-peneira" class="btn btn-primary btn-grow" type="button">
+            Iniciar Carreira
           </button>
         </div>
       </div>
@@ -310,6 +310,11 @@
         </div>
         <p id="briefing-quote" class="scout-quote"></p>
         <ul id="briefing-goals" class="goals-list"></ul>
+        <div id="briefing-posture-row" class="posture-row" role="group" aria-label="Postura na partida">
+          <button type="button" class="chip-btn active" data-posture="team">🤝 Coletivo</button>
+          <button type="button" class="chip-btn" data-posture="scorer">⚽ Artilheiro</button>
+          <button type="button" class="chip-btn" data-posture="grit">🔥 Raça</button>
+        </div>
         <button id="btn-kickoff" class="btn btn-primary" type="button">Entrar em Campo</button>
       </div>
 
@@ -336,7 +341,8 @@
           <span id="play-type-badge" class="play-badge">CHUTE</span>
           <span id="play-context-text" class="play-context">Peneira · 18'</span>
         </div>
-        <p id="play-instruction" class="play-instruction">Toque no colega p/ assistir · Risco chuta</p>
+        <p id="play-instruction" class="play-instruction">Deslize p/ colega (⚽) ou pro gol</p>
+        <div id="training-streak-pill" class="training-streak-pill hidden">🔥 Sequência: 0 · Recorde: 0</div>
       </div>
 
       <div id="play-event-pill" class="play-event-pill hidden" role="status"></div>
@@ -440,17 +446,21 @@
           </div>
         </header>
 
-        <!-- Live 3D Rotatable House & Garage Viewport (visible only on Casa 3D tab) -->
+        <!-- Live 3D Rotatable House & Garage Viewport (visible only on Bens 3D tab) -->
         <div id="house-3d-viewport" class="house-3d-viewport hidden">
           <div class="house-vp-top">
             <span id="house-level-badge" class="house-level-badge">Nível 1 · Simples da Vila</span>
-            <button id="btn-house-daynight" type="button" class="house-daynight-btn">🌙 Noite</button>
+            <div class="house-vp-actions">
+              <button id="btn-house-overview" type="button" class="house-daynight-btn" title="Enquadrar casa inteira">🏠 Toda</button>
+              <button id="btn-house-expand" type="button" class="house-daynight-btn" title="Ampliar visualização 3D">⛶ Ampliar</button>
+              <button id="btn-house-daynight" type="button" class="house-daynight-btn">🌙 Noite</button>
+            </div>
           </div>
           <p class="house-drag-hint">Arraste para girar sua Casa &amp; Garagem 3D</p>
         </div>
 
         <div id="career-scroll" class="career-scroll">
-          <!-- Tab: Jornada (Matchday Hero + Urgentes + GingaGram) -->
+          <!-- Tab: Jornada (Matchday Hero + Atalhos + Urgentes + GingaGram) -->
           <div id="cpanel-agenda" class="tab-panel active" role="tabpanel" aria-labelledby="ctab-agenda">
             <div id="injury-alert-card" class="injury-alert-card hidden">
               <div>
@@ -502,6 +512,12 @@
               </div>
             </div>
 
+            <div class="quick-links-grid" role="group" aria-label="Atalhos rápidos">
+              <button id="btn-quick-assets" type="button" class="quick-link-btn">🏠 Casas &amp; Carros</button>
+              <button id="btn-quick-table" type="button" class="quick-link-btn">📊 Classificação</button>
+              <button id="btn-quick-journal" type="button" class="quick-link-btn">📖 Diário</button>
+            </div>
+
             <div id="story-chapter-card" class="story-chapter-card compact-chapter">
               <div class="story-chapter-head">
                 <span id="story-chapter-badge" class="pos-badge selecao-badge">Cap. 3</span>
@@ -529,37 +545,74 @@
 
           <!-- Tab: Treinos -->
           <div id="cpanel-train" class="tab-panel" role="tabpanel" aria-labelledby="ctab-train">
+            <div id="train-warning-card" class="train-warning-card hidden">
+              <p id="train-warning-text">Hoje é dia de jogo — treinos fechados até após a partida.</p>
+              <button id="btn-train-warning-cta" type="button" class="btn btn-primary btn-mini">Ir para o Jogo</button>
+            </div>
             <p class="panel-intro">Evolua seus atributos durante a semana (Seg–Sáb). No Campo 3D você ganha bônus de XP!</p>
             <div id="career-train-list" class="train-list"></div>
           </div>
 
-          <!-- Tab: Casa 3D & Estilo de Vida (Etapa 4–5) -->
+          <!-- Tab: Bens 3D — Casas, Carros & Estilo de Vida -->
           <div id="cpanel-life" class="tab-panel" role="tabpanel" aria-labelledby="ctab-life">
+            <div class="patrimonio-bar">
+              <div>
+                <span>Patrimônio Total</span>
+                <strong id="life-patrimonio-val">R$ 1.500</strong>
+              </div>
+              <div class="patrimonio-assets">
+                <span id="life-active-home">Casa da Família</span>
+                <span id="life-active-car">Bicicleta</span>
+              </div>
+            </div>
+
             <div class="life-bonuses-grid">
               <div class="stat-cell"><span>Energia/dia</span><strong id="life-bonus-energy">+0</strong></div>
               <div class="stat-cell"><span>XP Treino</span><strong id="life-bonus-xp">×1.00</strong></div>
               <div class="stat-cell"><span>Imagem</span><strong id="life-bonus-sponsor">×1.00</strong></div>
             </div>
 
-            <div class="life-cat-bar" role="group" aria-label="Categorias de estilo de vida">
-              <button type="button" class="life-cat-btn active" data-life-cat="furniture">Mobiliar</button>
-              <button type="button" class="life-cat-btn" data-life-cat="homes">Imóveis</button>
-              <button type="button" class="life-cat-btn" data-life-cat="cars">Garagem</button>
-              <button type="button" class="life-cat-btn" data-life-cat="family">Vida</button>
-              <button type="button" class="life-cat-btn" data-life-cat="invest">Investir</button>
-              <button type="button" class="life-cat-btn" data-life-cat="style">Visual</button>
+            <div class="life-cat-bar" role="group" aria-label="Categorias de bens e estilo de vida">
+              <button type="button" class="life-cat-btn active" data-life-cat="homes">🏠 Casas</button>
+              <button type="button" class="life-cat-btn" data-life-cat="cars">🚗 Carros</button>
+              <button type="button" class="life-cat-btn" data-life-cat="furniture">🛋️ Móveis</button>
+              <button type="button" class="life-cat-btn" data-life-cat="family">👨‍👩‍👦 Família</button>
+              <button type="button" class="life-cat-btn" data-life-cat="invest">📈 Investir</button>
+              <button type="button" class="life-cat-btn" data-life-cat="style">💈 Visual</button>
             </div>
 
             <div id="life-car-colors-row" class="swatch-row hidden" role="group" aria-label="Cor da pintura do carro"></div>
             <div id="lifestyle-items-list" class="shop-list"></div>
           </div>
 
-          <!-- Tab: Mercado (Etapa 3–5) -->
+          <!-- Tab: Mercado & Janela de Transferências -->
           <div id="cpanel-market" class="tab-panel" role="tabpanel" aria-labelledby="ctab-market">
+            <div class="market-card transfer-window-card">
+              <div class="offers-head">
+                <h3>Janela de Transferências</h3>
+                <span id="transfer-window-badge" class="status-chip">🟢 Janela Aberta</span>
+              </div>
+              <p id="transfer-window-detail" class="energy-tip">Início de Temporada · Aberta até Rodada 2</p>
+              <p id="transfer-listing-status" class="energy-tip"></p>
+              <div class="train-row-btns">
+                <button id="btn-req-transfer" type="button" class="btn btn-primary btn-mini">Pedir p/ Sair (Venda)</button>
+                <button id="btn-req-loan" type="button" class="btn btn-secondary btn-mini">Pedir Empréstimo</button>
+              </div>
+              <button id="btn-cancel-listing" type="button" class="btn btn-ghost btn-mini hidden">Retirar Pedido de Saída</button>
+            </div>
+
+            <div class="market-card">
+              <div class="offers-head">
+                <h3>Propostas Recebidas</h3>
+                <span id="market-offers-hint">Aguardando mercado</span>
+              </div>
+              <div id="market-offers-list" class="offers-list"></div>
+            </div>
+
             <div class="market-card">
               <div class="offers-head">
                 <h3>Empresário &amp; Agenciamento</h3>
-                <span id="active-agent-badge" class="status-chip">Família</span>
+                <span id="active-agent-badge" class="status-chip">Tio Zeca</span>
               </div>
               <div id="agents-list" class="shop-list"></div>
             </div>
@@ -576,18 +629,6 @@
                 <button type="button" class="chip-btn" data-negotiate="ambitious">Pedir +35%</button>
                 <button type="button" class="chip-btn" data-negotiate="star">Estrela +60%</button>
               </div>
-            </div>
-
-            <div class="market-card">
-              <div class="offers-head">
-                <h3>Mercado &amp; Europa</h3>
-                <span>Edite o nome antes de assinar</span>
-              </div>
-              <div class="train-row-btns">
-                <button id="btn-req-loan" type="button" class="btn btn-secondary btn-mini">Pedir Empréstimo</button>
-                <button id="btn-req-transfer" type="button" class="btn btn-primary btn-mini">Buscar Propostas</button>
-              </div>
-              <div id="market-offers-list" class="offers-list"></div>
             </div>
 
             <div class="selecao-card">
@@ -610,7 +651,7 @@
             </div>
           </div>
 
-          <!-- Tab: Loja (Etapa 3) -->
+          <!-- Tab: Loja -->
           <div id="cpanel-shop" class="tab-panel" role="tabpanel" aria-labelledby="ctab-shop">
             <div class="shop-wallet-bar">
               <div>
@@ -623,10 +664,18 @@
               </div>
             </div>
 
+            <div class="image-breakdown-card">
+              <div class="offers-head">
+                <h3>Valor de Imagem Total</h3>
+                <span id="shop-image-mult" class="status-chip">Imagem ×1.00</span>
+              </div>
+              <p id="shop-image-formula" class="energy-tip">Torcida ×1.00 · Casa ×1.00 · Seguidores ×1.00 · Agente ×1.00</p>
+            </div>
+
             <div class="shop-section">
               <div class="offers-head">
                 <h3>Patrocinadores Oficiais</h3>
-                <span id="shop-image-mult">Imagem ×1.00</span>
+                <span>Bônus por gol e vitória</span>
               </div>
               <div id="sponsors-list" class="shop-list"></div>
             </div>
@@ -634,19 +683,19 @@
             <div class="shop-section">
               <div class="offers-head">
                 <h3>Chuteiras 3D (bônus reais)</h3>
-                <span>Saldo 100% jogando</span>
+                <span>Conquiste jogando partidas</span>
               </div>
               <div id="boots-list" class="shop-list"></div>
             </div>
           </div>
 
-          <!-- Tab: Clube (Técnico & Torcida + Tabela + Artilharia + Histórico) -->
+          <!-- Tab: Clube (Técnico & Torcida + Tabela + Artilharia + Museu) -->
           <div id="cpanel-coach" class="tab-panel" role="tabpanel" aria-labelledby="ctab-coach">
             <div class="club-sub-toggle">
               <button id="btn-club-sub-coach" type="button" class="chip-btn active">Técnico</button>
               <button id="btn-club-sub-table" type="button" class="chip-btn">Tabela</button>
               <button id="btn-club-sub-leaders" type="button" class="chip-btn">Artilharia</button>
-              <button id="btn-club-sub-history" type="button" class="chip-btn">Histórico</button>
+              <button id="btn-club-sub-history" type="button" class="chip-btn">Museu</button>
             </div>
 
             <div id="club-sub-coach">
@@ -695,7 +744,7 @@
               </div>
 
               <div class="field">
-                <label>Conversar com o Treinador (1x por semana)</label>
+                <label class="label-inline"><span>Conversar com o Treinador (1x/sem.)</span><span id="coach-talk-status" class="status-chip hidden">✓ Feito na semana</span></label>
                 <div class="coach-talk-grid">
                   <button type="button" class="chip-btn" data-talk="ask_chance">Pedir mais chances</button>
                   <button type="button" class="chip-btn" data-talk="ask_focus">Onde preciso melhorar?</button>
@@ -708,7 +757,7 @@
             <div id="club-sub-table" class="hidden">
               <div class="offers-head">
                 <h3 id="table-div-title">Brasileiro Sub-20</h3>
-                <span>Toque no nome para editar</span>
+                <span>✎ Toque no nome para editar</span>
               </div>
               <div class="table-wrap">
                 <table class="standings-table">
@@ -752,6 +801,7 @@
                   <span id="history-totals-badge">0 temp.</span>
                 </div>
                 <div id="history-totals-grid" class="season-mini-stats"></div>
+                <div id="history-trophies-row" class="trophy-badges"></div>
                 <div id="history-seasons-list" class="history-seasons-list"></div>
               </div>
             </div>
@@ -777,7 +827,7 @@
             <span class="nav-icon-wrap">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10"></path><path d="M9 21v-6h6v6"></path></svg>
             </span>
-            <span class="nav-label">Casa 3D</span>
+            <span class="nav-label">Bens 3D</span>
           </button>
           <button id="ctab-market" class="tab-btn career-nav-btn" type="button" role="tab" aria-selected="false" aria-controls="cpanel-market">
             <span class="nav-icon-wrap">
@@ -816,6 +866,7 @@
           </div>
         </header>
 
+        <div id="summary-badges-row" class="summary-badges-row hidden"></div>
         <div id="summary-scoreboard" class="summary-score-banner">RUB 2 × 1 ALV</div>
         <div id="summary-stats" class="stats-row"></div>
         <ul id="summary-notes" class="goals-list compact"></ul>
@@ -835,17 +886,18 @@
         <div class="install-guides">
           <div class="guide-item">
             <strong>iPhone (iOS / Safari)</strong>
-            <p>Abra o link público do app no Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”.</p>
+            <p>Abra o jogo no Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início” para jogar em tela cheia.</p>
           </div>
           <div class="guide-item">
-            <strong>Android (Chrome / APK)</strong>
-            <p>No Chrome, toque no menu e escolha “Instalar app”. O repositório já inclui build nativo Capacitor para gerar APK e projeto Xcode.</p>
+            <strong>Android (Chrome)</strong>
+            <p>Toque no menu do navegador e escolha “Instalar app” para adicionar o GingaSwipe à sua tela inicial e jogar offline.</p>
           </div>
         </div>
 
         <div class="backup-box">
           <label for="textarea-backup">Código de Backup da Carreira</label>
           <textarea id="textarea-backup" rows="3" placeholder="Cole seu código aqui para importar ou toque em Exportar."></textarea>
+          <div id="backup-preview-box" class="backup-preview-box hidden"></div>
           <div class="backup-actions">
             <button id="btn-export-backup" class="btn btn-secondary btn-compact" type="button">Exportar / Copiar</button>
             <button id="btn-import-backup" class="btn btn-primary btn-compact" type="button">Importar Código</button>
@@ -855,7 +907,7 @@
       </div>
     </div>
 
-    <!-- MODAL: STORY EPISODE / CUTSCENE (ETAPA 4) -->
+    <!-- MODAL: STORY EPISODE / CUTSCENE -->
     <div id="modal-story" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="story-speaker-name">
       <div class="modal-card story-modal-card">
         <div class="modal-head">
@@ -871,6 +923,47 @@
         </div>
         <p id="story-narrative-text" class="scout-quote"></p>
         <div id="story-choices-list" class="story-choices-list"></div>
+      </div>
+    </div>
+
+    <!-- MODAL: ANIMATED OFFICIAL CONTRACT CEREMONY -->
+    <div id="modal-contract" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="contract-modal-title">
+      <div class="contract-paper">
+        <div class="contract-paper-head">
+          <span id="contract-modal-badge" class="pos-badge">CONTRATO OFICIAL</span>
+          <h3 id="contract-modal-title">Proposta de Atleta Profissional</h3>
+          <p id="contract-modal-club">Clube — Divisão</p>
+        </div>
+        <div class="contract-terms-grid">
+          <div class="contract-term-cell"><span>Atleta</span><strong id="contract-modal-player">—</strong></div>
+          <div class="contract-term-cell"><span>Vínculo</span><strong id="contract-modal-kind">—</strong></div>
+          <div class="contract-term-cell"><span>Salário/sem.</span><strong id="contract-modal-salary">—</strong></div>
+          <div class="contract-term-cell"><span>Luvas</span><strong id="contract-modal-bonus">—</strong></div>
+        </div>
+        <div class="contract-signature-zone">
+          <span class="contract-sig-label">Assinatura do Atleta</span>
+          <svg id="contract-sig-svg" class="contract-sig-svg" viewBox="0 0 260 64" aria-hidden="true">
+            <path id="contract-sig-path" d="M 14 48 C 28 16, 46 14, 52 40 C 56 54, 72 18, 92 34 C 102 42, 114 22, 128 38 C 142 52, 162 18, 178 36 C 188 46, 208 26, 246 38" fill="none" stroke="#1e3a8a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <div class="contract-sig-line"></div>
+          <span id="contract-sig-name" class="contract-sig-name">—</span>
+          <div id="contract-stamp" class="contract-stamp hidden">ASSINADO · OFICIAL</div>
+        </div>
+        <div id="contract-modal-actions" class="contract-modal-actions">
+          <button id="btn-contract-cancel" type="button" class="btn btn-secondary btn-compact">Voltar</button>
+          <button id="btn-contract-confirm" type="button" class="btn btn-primary btn-grow">Confirmar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: CAREER STORY JOURNAL -->
+    <div id="modal-journal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-journal-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="modal-journal-title">📖 Diário da Carreira</h3>
+          <button id="btn-close-journal" class="icon-btn" type="button" aria-label="Fechar diário">×</button>
+        </div>
+        <ul id="journal-entries-list" class="goals-list compact"></ul>
       </div>
     </div>
 

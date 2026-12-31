@@ -6,7 +6,7 @@ import {
   BOOT_COLORS,
   KIT_PRESETS,
   POSITIONS,
-  NARRATION_FILLERS,
+  POSITION_ARCHETYPES,
   createDefaultPlayer,
   buildScoutVerdict
 } from './peneira-career.js';
@@ -16,6 +16,7 @@ import {
   ATTR_META,
   DIVISIONS,
   getEffectiveCareerOvr,
+  willNextPointBoostOvr,
   ensureCareerInitialized,
   getSortedStandings,
   getSquadStatus,
@@ -27,8 +28,8 @@ import {
   buildMatchSequenceForCareer,
   recordMatchAndAdvance,
   startNextSeason,
-  requestMarketOffers,
   acceptCareerOffer,
+  rejectCareerOffer,
   buildSelecaoMatchSequence,
   renameClubInDivision
 } from './season-engine.js';
@@ -45,6 +46,8 @@ import {
   buyOrEquipBoot,
   signSponsor,
   negotiateContract,
+  getTransferWindowStatus,
+  setTransferListingRequest,
   getNextSelecaoFixture,
   recordSelecaoMatch
 } from './career-etapa3.js';
@@ -54,7 +57,10 @@ import {
   FURNITURE_CATALOG,
   CARS_CATALOG,
   CAR_COLORS,
+  getHomeById,
+  getCarById,
   getLifestyleBonuses,
+  calculatePatrimonioTotal,
   buyOrSelectHome,
   buyOrEquipFurniture,
   buyOrSelectCar,
@@ -71,7 +77,9 @@ import {
   getLeagueLeaderboards,
   hireAgent,
   buyInvestment,
-  getFollowerImageMult,
+  getImageMultiplierBreakdown,
+  toggleLikeSocialPost,
+  replyToSocialPost,
   applyPressOrDilemmaChoice,
   healInjuryWithSpa
 } from './world-career.js';
@@ -80,6 +88,7 @@ import {
   INTRO_EPISODES,
   buildStreetMatch,
   buildTerraoMatch,
+  getStageNarrationFillers,
   getCurrentChapter,
   getVenueForCareer,
   getPendingStoryEpisode,
@@ -127,14 +136,21 @@ const state = {
   trainingType: 'attack',
   trainingVenueIdx: 0,
   trainingWeatherIdx: 0,
+  trainingStreak: 0,
+  trainingBestStreak: 0,
   houseNightMode: false,
-  lifeCategory: 'furniture', // 'furniture' | 'homes' | 'cars' | 'family' | 'invest' | 'style'
+  houseExpanded: false,
+  lifeCategory: 'homes', // 'homes' | 'cars' | 'furniture' | 'family' | 'invest' | 'style'
   clubSubTab: 'coach', // 'coach' | 'table' | 'leaders' | 'history'
+  matchPosture: 'team', // 'team' | 'scorer' | 'grit'
+  pendingImportCareer: null,
+  pendingContractAction: null,
   drill: null,
   match: null, // { kind: 'street' | 'terrao' | 'league' | 'selecao', ... }
   rewindSnapshot: null,
   seedStory: { traits: { family: 0, focus: 0, flair: 0 }, journal: [] },
   narrationTimer: null,
+  kickoffDelayTimer: null,
   toastTimer: null,
   eventPillTimer: null
 };
@@ -164,7 +180,8 @@ function buildHouseOptions(career) {
   return {
     playerConfig: buildCareerPlayerConfig(career),
     nightMode: Boolean(state.houseNightMode),
-    jerseys: buildHistoricJerseys(career)
+    jerseys: buildHistoricJerseys(career),
+    hasRecentEvent: career?.lifestyle?.activityWeek === career?.calendar?.week
   };
 }
 
@@ -230,12 +247,14 @@ function setActiveScreen(name) {
     if (el) el.classList.toggle('active', key === name);
   });
   document.body.classList.toggle('career-active', name === 'career');
-  $('screen-career')?.classList.remove('house-view-active');
+  state.houseExpanded = false;
+  $('screen-career')?.classList.remove('house-view-active', 'house-expanded');
   $('house-3d-viewport')?.classList.add('hidden');
   $('btn-home-quick')?.classList.toggle('hidden', name === 'title');
   $('hud-play')?.classList.add('hidden');
   $('hud-play')?.classList.remove('training-active');
   $('training-toolbar')?.classList.add('hidden');
+  $('training-streak-pill')?.classList.add('hidden');
   $('play-event-pill')?.classList.add('hidden');
   $('play-banner')?.classList.add('hidden');
   $('goal-celebration-bar')?.classList.add('hidden');
@@ -255,7 +274,8 @@ function refreshTitleSaveStrip() {
 
   if (state.savedCareer) {
     strip.classList.remove('hidden');
-    contBtn.classList.remove('hidden');
+    // Unify Continue CTA into the single rich hero card!
+    contBtn.classList.add('hidden');
     if (startBtn) {
       startBtn.textContent = 'Nova Carreira (Modo História)';
       startBtn.classList.remove('btn-primary');
@@ -310,6 +330,7 @@ function buildKitButtons() {
       btn.classList.add('active');
       state.player.kitId = kit.id;
       engine?.setPlayerConfig(state.player);
+      audio.playUiTick(700);
     });
     container.appendChild(btn);
   });
@@ -317,16 +338,19 @@ function buildKitButtons() {
 
 function renderCreatorAttributes() {
   const pos = POSITIONS[state.player.position] || POSITIONS.CA;
+  const arch = POSITION_ARCHETYPES[state.player.position] || { title: pos.name, keyAttrs: ['finish', 'physical'] };
   $('creator-pos-badge').textContent = pos.code;
+  const archEl = $('creator-archetype');
+  if (archEl) archEl.textContent = arch.title;
   const rows = [
-    ['FIN', pos.attrs.finish],
-    ['CUR', pos.attrs.curve],
-    ['PAS', pos.attrs.pass],
-    ['DES', pos.attrs.tackle],
-    ['FIS', pos.attrs.physical]
+    ['finish', 'FIN', pos.attrs.finish],
+    ['curve', 'CUR', pos.attrs.curve],
+    ['pass', 'PAS', pos.attrs.pass],
+    ['tackle', 'DES', pos.attrs.tackle],
+    ['physical', 'FIS', pos.attrs.physical]
   ];
   $('creator-attrs').innerHTML = rows
-    .map(([label, val]) => `<div class="attr-item"><span>${label}</span><strong>${val}</strong></div>`)
+    .map(([key, label, val]) => `<div class="attr-item${arch.keyAttrs.includes(key) ? ' key-attr' : ''}"><span>${label}</span><strong>${val}</strong></div>`)
     .join('');
 }
 
@@ -335,21 +359,6 @@ function syncPlayHeroPill(numOverride = null) {
   if (!pill) return;
   const num = numOverride ?? state.player?.jerseyNumber ?? 10;
   pill.textContent = `★ VOCÊ #${num}`;
-}
-
-function syncCreatorStep(activeTabId) {
-  const order = ['tab-profile', 'tab-appearance', 'tab-kit'];
-  const idx = Math.max(0, order.indexOf(activeTabId));
-  const nextBtn = $('btn-creator-next');
-  const playBtn = $('btn-go-peneira');
-  const isLast = idx >= order.length - 1;
-  if (nextBtn) {
-    nextBtn.classList.toggle('hidden', isLast);
-    nextBtn.textContent = idx === 0 ? '2 · Aparência →' : '3 · Uniforme →';
-  }
-  if (playBtn) {
-    playBtn.classList.toggle('hidden', !isLast);
-  }
 }
 
 function activateCreatorTab(tabId) {
@@ -364,7 +373,8 @@ function activateCreatorTab(tabId) {
   document.querySelectorAll('#screen-creator .tab-panel').forEach((p) => {
     p.classList.toggle('active', p.id === targetId);
   });
-  syncCreatorStep(tabId);
+  engine?.triggerCreatorPreview?.(null, tabId === 'tab-appearance');
+  audio.playUiTick(560);
 }
 
 function openCreator() {
@@ -372,13 +382,13 @@ function openCreator() {
   state.player.attrs = null;
   state.player.customKit = null;
   setActiveScreen('creator');
-  activateCreatorTab('tab-profile');
   $('input-player-name').value = state.player.name;
   $('input-jersey-number').value = String(state.player.jerseyNumber);
   renderCreatorAttributes();
   engine?.setVenue('street');
   engine?.setPlayerConfig(state.player);
   engine?.setMode('creator');
+  activateCreatorTab('tab-profile');
 
   const vp = $('creator-viewport');
   if (vp && !vp.dataset.bound) {
@@ -401,14 +411,14 @@ function openCreator() {
 }
 
 function getPlayInstruction(type) {
-  if (type === 'buildup') return 'Passe na Zona Verde ou tabele (⇄)';
-  if (type === 'playmaker') return 'Toque no colega (⚽): ele chuta pro gol!';
-  if (type === 'corner') return 'Toque no colega na área p/ cabecear!';
-  if (type === 'counter') return '2×1: toque p/ assistência ou cavadinha!';
+  if (type === 'buildup') return 'Deslize p/ colega 🎯 ou tabela ⇄';
+  if (type === 'playmaker') return 'Deslize p/ colega (⚽) finalizar';
+  if (type === 'corner') return 'Deslize p/ colega na área cabecear';
+  if (type === 'counter') return '2×1: deslize p/ colega ou cavadinha';
   if (type === 'tackle') return 'Anel DOURADO: deslize p/ desarmar';
-  if (type === 'freekick') return 'Curva pro gol ou toque no colega livre';
+  if (type === 'freekick') return 'Curva pro gol ou deslize p/ colega';
   if (type === 'penalty') return 'Escolha o canto e deslize pro gol';
-  return 'Toque no colega p/ assistir · Risco chuta';
+  return 'Deslize p/ colega (⚽) ou pro gol';
 }
 
 function handlePlayStateChange(playState) {
@@ -469,8 +479,33 @@ function beginStoryOnboarding() {
   });
 }
 
+function planOpponentMatchEvents(kind, opponentStrength = 74, diffMode = 'craque') {
+  const count = kind === 'street' ? 2 : 3;
+  const slots = [
+    [16, 23],
+    [35, 44],
+    [60, 74]
+  ].slice(0, count);
+  const diffMult = diffMode === 'lenda' ? 1.24 : diffMode === 'casual' ? 0.72 : 1.0;
+  const goalChance = Math.max(0.18, Math.min(0.62, (0.24 + (opponentStrength - 68) * 0.009) * diffMult));
+  return slots.map(([minA, minB]) => ({
+    minute: minA + Math.floor(Math.random() * (minB - minA + 1)),
+    isGoal: Math.random() < goalChance,
+    done: false
+  }));
+}
+
+function resetPostureUI() {
+  state.matchPosture = 'team';
+  document.querySelectorAll('#briefing-posture-row [data-posture]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.posture === 'team');
+  });
+}
+
 function startStreetIntroMatch() {
   clearInterval(state.narrationTimer);
+  clearTimeout(state.kickoffDelayTimer);
+  resetPostureUI();
   const spec = buildStreetMatch(state.player);
   state.match = {
     kind: 'street',
@@ -486,6 +521,7 @@ function startStreetIntroMatch() {
     scoutInterest: 24,
     momentIndex: 0,
     rewindsLeft: 1,
+    oppEvents: planOpponentMatchEvents('street', 68, 'casual'),
     sequence: spec.sequence.map((s) => ({ ...s, venue: spec.venue, oppKit: spec.oppKit })),
     stats: { goals: 0, assists: 0, tackles: 0, golacos: 0, buildups: 0 },
     inPlay: false
@@ -498,10 +534,10 @@ function startStreetIntroMatch() {
   $('briefing-role').textContent = 'Capítulo 1 · Vila Esperança';
   $('briefing-title').textContent = 'Desafio no Asfalto com o Biel';
   $('hud-meter-label').textContent = 'Moral';
-  $('briefing-quote').textContent = '“Toca de primeira! Não precisa correr com a bola sozinho: clica no parceiro pra passar, arma a tabela e faz o golzinho antes de escurecer!”';
+  $('briefing-quote').textContent = '“Deslize até o parceiro para dar assistência ou bata no canto antes de escurecer!”';
   $('briefing-goals').innerHTML = `
     <li><span>Cenário</span><span class="goal-status done">Futebol de Rua 3D</span></li>
-    <li><span>Jogadas</span><span class="goal-status pending">${spec.sequence.length} lances encadeados</span></li>
+    <li><span>Jogadas</span><span class="goal-status pending">${spec.sequence.length} lances</span></li>
     <li><span>Objetivo</span><span class="goal-status done">Passes, Assistência &amp; Gol</span></li>
   `;
   updateMatchHud();
@@ -526,6 +562,8 @@ function startStreetIntroMatch() {
 
 function startTerraoIntroMatch() {
   clearInterval(state.narrationTimer);
+  clearTimeout(state.kickoffDelayTimer);
+  resetPostureUI();
   const spec = buildTerraoMatch(state.player);
   const pos = POSITIONS[state.player.position] || POSITIONS.CA;
   state.match = {
@@ -542,6 +580,7 @@ function startTerraoIntroMatch() {
     scoutInterest: 28,
     momentIndex: 0,
     rewindsLeft: 1,
+    oppEvents: planOpponentMatchEvents('terrao', 71, 'craque'),
     sequence: spec.sequence.map((s) => ({ ...s, venue: spec.venue, oppKit: spec.oppKit })),
     stats: { goals: 0, assists: 0, tackles: 0, golacos: 0, buildups: 0 },
     inPlay: false
@@ -591,6 +630,10 @@ function startLeagueMatch() {
   }
   saveCareer(state.career);
 
+  clearInterval(state.narrationTimer);
+  clearTimeout(state.kickoffDelayTimer);
+  resetPostureUI();
+
   const venue = getVenueForCareer(state.career);
   const status = getSquadStatus(state.career.coachTrust);
   const seq = buildMatchSequenceForCareer(state.career, fixture.opponent).map((step) => ({
@@ -613,6 +656,7 @@ function startLeagueMatch() {
     scoutInterest: state.career.coachTrust,
     momentIndex: 0,
     rewindsLeft: 1,
+    oppEvents: planOpponentMatchEvents('league', fixture.opponent?.strength || 75, state.career.difficultyMode),
     sequence: seq,
     stats: { goals: 0, assists: 0, tackles: 0, golacos: 0, buildups: 0 },
     inPlay: false
@@ -630,8 +674,8 @@ function startLeagueMatch() {
   $('briefing-title').textContent = `${fixture.home.name} × ${fixture.away.name}`;
   $('hud-meter-label').textContent = 'Técnico';
   $('briefing-quote').textContent = status.id === 'bench'
-    ? '“Você entra no 2º tempo hoje. Jogue pro time, ache o passe livre e decida!”'
-    : '“Lembre-se: futebol é coletivo! Clique nos companheiros para tabelar e marque quando surgir a brecha.”';
+    ? '“Você entra no 2º tempo hoje. Deslize pro companheiro livre ou decida no chute!”'
+    : '“Futebol é coletivo! Deslize para servir seus companheiros e finalize quando surgir a brecha.”';
   $('briefing-goals').innerHTML = `
     <li><span>Status na partida</span><span class="goal-status done">${status.label}</span></li>
     <li><span>Clima &amp; Lances</span><span class="goal-status pending">${WEATHER_LABELS[fixture.weather || 'night']} · ${seq.length} lances</span></li>
@@ -665,6 +709,10 @@ function startSelecaoMatch() {
     showToast('Nenhuma partida da Seleção pendente no momento.');
     return;
   }
+  clearInterval(state.narrationTimer);
+  clearTimeout(state.kickoffDelayTimer);
+  resetPostureUI();
+
   const seq = buildSelecaoMatchSequence(state.career, fixture.opponent).map((step) => ({
     ...step,
     venue: 'stadium',
@@ -686,6 +734,7 @@ function startSelecaoMatch() {
     scoutInterest: 85,
     momentIndex: 0,
     rewindsLeft: 1,
+    oppEvents: planOpponentMatchEvents('selecao', fixture.opponent?.strength || 86, state.career.difficultyMode),
     sequence: seq,
     stats: { goals: 0, assists: 0, tackles: 0, golacos: 0, buildups: 0 },
     inPlay: false
@@ -699,7 +748,7 @@ function startSelecaoMatch() {
   $('briefing-role').textContent = `Seleção Brasileira · ${fixture.label}`;
   $('briefing-title').textContent = `Brasil × ${fixture.opponent.name}`;
   $('hud-meter-label').textContent = 'Nação';
-  $('briefing-quote').textContent = '“A Amarelinha pesa — troque passes com classe e traga a taça para o Brasil!”';
+  $('briefing-quote').textContent = '“A Amarelinha pesa — deslize com classe e traga a taça para o Brasil!”';
   $('briefing-goals').innerHTML = `
     <li><span>Competição</span><span class="goal-status done">Copa das Nações</span></li>
     <li><span>Adversário</span><span class="goal-status pending">${fixture.opponent.name}</span></li>
@@ -748,6 +797,17 @@ function appendLog(minute, text, isEvent = false) {
   log.scrollTop = log.scrollHeight;
 }
 
+function resolveOpponentAttack(m, evMinute) {
+  const isPlayerHome = m.kind !== 'league' || m.fixture?.isHome;
+  const oppCode = isPlayerHome ? m.awayCode : m.homeCode;
+  if (isPlayerHome) m.scoreAway += 1;
+  else m.scoreHome += 1;
+  appendLog(evMinute, `⚽ GOL DO ${oppCode}! Ataque rápido superou nossa defesa (${m.homeCode} ${m.scoreHome}×${m.scoreAway} ${m.awayCode}).`, true);
+  audio.playCrowdGroan();
+  audio.playWhistle('short');
+  updateMatchHud();
+}
+
 function kickoffMatch() {
   audio.unlock();
   audio.playWhistle('short');
@@ -763,7 +823,8 @@ function kickoffMatch() {
         ? `Hino cantado! Bola rolando para Brasil × ${state.match.awayCode}!`
         : `Bola rolando para ${state.match.homeCode} × ${state.match.awayCode}!`;
   appendLog(state.match?.clock || 0, intro, true);
-  resumeNarration();
+  clearTimeout(state.kickoffDelayTimer);
+  state.kickoffDelayTimer = setTimeout(resumeNarration, 900);
 }
 
 function endCurrentMatch() {
@@ -775,10 +836,26 @@ function endCurrentMatch() {
   else finishLeagueMatch();
 }
 
+function processPendingOpponentEvents(m) {
+  if (!m?.oppEvents?.length) return;
+  const isPlayerHome = m.kind !== 'league' || m.fixture?.isHome;
+  const oppCode = isPlayerHome ? m.awayCode : m.homeCode;
+  for (const ev of m.oppEvents) {
+    if (ev.done || m.clock < ev.minute) continue;
+    ev.done = true;
+    if (ev.isGoal) {
+      resolveOpponentAttack(m, ev.minute);
+    } else {
+      appendLog(ev.minute, `Defesaça do nosso goleiro! ${oppCode} quase marcou!`, false);
+    }
+  }
+}
+
 function resumeNarration() {
   clearInterval(state.narrationTimer);
   const m = state.match;
   if (!m) return;
+  const fillers = getStageNarrationFillers(m.kind, state.career?.season?.divisionId || 'sub20');
   if (m.momentIndex >= m.sequence.length) {
     $('narration-status').textContent = 'Minutos finais…';
     $('btn-fast-moment').textContent = "Encerrar Partida (90')";
@@ -790,30 +867,37 @@ function resumeNarration() {
         return;
       }
       m.clock = Math.min(90, m.clock + 2);
+      processPendingOpponentEvents(m);
       updateMatchHud();
-    }, 300);
+    }, 320);
     return;
   }
 
   const nextMoment = m.sequence[m.momentIndex];
   $('narration-status').textContent = 'Rolando a bola…';
   $('btn-fast-moment').textContent = `Ir para lance (${nextMoment.minute}')`;
-  $('btn-fast-moment').onclick = () => triggerMoment(nextMoment);
+  $('btn-fast-moment').onclick = () => {
+    m.clock = nextMoment.minute;
+    processPendingOpponentEvents(m);
+    triggerMoment(nextMoment);
+  };
   state.narrationTimer = setInterval(() => {
     m.clock = Math.min(nextMoment.minute, m.clock + 2);
+    processPendingOpponentEvents(m);
     if (m.clock % 8 === 0 && m.clock < nextMoment.minute) {
-      appendLog(m.clock, NARRATION_FILLERS[Math.floor(Math.random() * NARRATION_FILLERS.length)], false);
+      appendLog(m.clock, fillers[Math.floor(Math.random() * fillers.length)], false);
     }
     updateMatchHud();
     if (m.clock >= nextMoment.minute) {
       clearInterval(state.narrationTimer);
       triggerMoment(nextMoment);
     }
-  }, 400);
+  }, 420);
 }
 
 function triggerMoment(moment) {
   clearInterval(state.narrationTimer);
+  clearTimeout(state.kickoffDelayTimer);
   const m = state.match;
   m.clock = moment.minute;
   m.inPlay = true;
@@ -823,6 +907,7 @@ function triggerMoment(moment) {
   $('panel-narration').classList.add('hidden');
   $('hud-play').classList.remove('hidden', 'training-active');
   $('training-toolbar').classList.add('hidden');
+  $('training-streak-pill')?.classList.add('hidden');
   $('play-banner').classList.add('hidden');
   $('goal-celebration-bar').classList.add('hidden');
   $('btn-play-rewind').classList.add('hidden');
@@ -843,6 +928,11 @@ function triggerMoment(moment) {
   $('play-context-text').textContent = `${m.contextLabel} · ${moment.minute}'`;
   $('play-instruction').textContent = getPlayInstruction(moment.type);
   syncPlayHeroPill(state.player?.jerseyNumber);
+
+  if (moment.type === 'penalty' || moment.minute >= 82) {
+    audio.setCrowdTension(0.18);
+    audio.playHeartbeat();
+  }
 
   engine?.setMatchEnergy(m.energy);
   engine?.setupPlay(moment);
@@ -874,6 +964,18 @@ function handlePlayResult(res) {
   else hapticImpact('heavy');
 
   if (state.mode === 'training') {
+    const isHit = isGoalPlay || res.outcome === 'buildup' || res.outcome === 'tackle' || res.variant === 'success' || res.variant === 'golaco' || Boolean(res.assistCredited);
+    if (isHit) {
+      state.trainingStreak += 1;
+      if (state.trainingStreak > state.trainingBestStreak) state.trainingBestStreak = state.trainingStreak;
+    } else {
+      state.trainingStreak = 0;
+    }
+    const streakPill = $('training-streak-pill');
+    if (streakPill) {
+      streakPill.textContent = `🔥 Sequência: ${state.trainingStreak} · Recorde: ${state.trainingBestStreak}`;
+      streakPill.classList.remove('hidden');
+    }
     $('play-retry-row').classList.remove('hidden');
     $('btn-play-continue').textContent = 'Novo Lance';
     $('btn-play-continue').onclick = () => startTrainingPlay(state.trainingType);
@@ -896,7 +998,8 @@ function handlePlayResult(res) {
         saveCareer(state.career);
         state.drill = null;
         openCareerHub('train');
-        showToast(result.ok ? `${result.message} (Bônus Campo 3D!)` : result.message);
+        const extra = result.arrivedOffer ? ` 📩 Proposta de ${result.arrivedOffer.clubName}!` : '';
+        showToast((result.ok ? `${result.message} (Bônus Campo 3D!)` : result.message) + extra);
       };
     }
     return;
@@ -916,6 +1019,7 @@ function handlePlayResult(res) {
     stats: { ...m.stats }
   };
 
+  const playedMoment = m.sequence[m.momentIndex];
   m.momentIndex += 1;
   m.rating = Math.max(4.5, Math.min(10, m.rating + res.ratingDelta));
   m.scoutInterest = Math.max(5, Math.min(100, m.scoutInterest + res.scoutDelta));
@@ -923,7 +1027,6 @@ function handlePlayResult(res) {
 
   const isPlayerHome = m.kind !== 'league' || m.fixture?.isHome;
   const addPlayerGoal = () => { if (isPlayerHome) m.scoreHome += 1; else m.scoreAway += 1; };
-  const addOppGoal = () => { if (isPlayerHome) m.scoreAway += 1; else m.scoreHome += 1; };
 
   if (res.outcome === 'goal' || res.outcome === 'golaco') {
     m.stats.goals += 1;
@@ -932,14 +1035,19 @@ function handlePlayResult(res) {
   } else if (res.outcome === 'assist_goal') {
     m.stats.assists += 1;
     addPlayerGoal();
+    showEventPill('+Química com parceiro!');
   } else if (res.outcome === 'team_goal') {
     addPlayerGoal();
   } else if (res.outcome === 'buildup') {
     m.stats.buildups = (m.stats.buildups || 0) + 1;
   } else if (res.outcome === 'tackle') {
     m.stats.tackles += 1;
-  } else if (res.outcome === 'dribbled' || res.outcome === 'foul') {
-    if (Math.random() < 0.3) addOppGoal();
+  } else if (
+    res.outcome === 'dribbled' ||
+    res.outcome === 'foul' ||
+    (res.outcome === 'intercepted' && playedMoment?.type === 'buildup')
+  ) {
+    if (Math.random() < 0.3) resolveOpponentAttack(m, m.clock);
   }
   if (res.tackleWon && res.outcome !== 'tackle') {
     m.stats.tackles += 1;
@@ -1005,6 +1113,39 @@ function handlePlayResult(res) {
   };
 }
 
+function renderSummaryBadges(rating, becameChampion = false, extraLabel = '') {
+  const row = $('summary-badges-row');
+  if (!row) return;
+  const badges = [];
+  if (rating >= 8.0) badges.push('<span class="summary-badge craque">⭐ CRAQUE DA PARTIDA</span>');
+  if (becameChampion) badges.push('<span class="summary-badge champion">🏆 É CAMPEÃO!</span>');
+  if (extraLabel) badges.push(`<span class="summary-badge">${extraLabel}</span>`);
+  row.innerHTML = badges.join('');
+  row.classList.toggle('hidden', badges.length === 0);
+}
+
+function evaluatePostureBonus(career, stats, rating) {
+  const posture = state.matchPosture || 'team';
+  let ok = false;
+  let label = '';
+  if (posture === 'team') {
+    ok = (stats.assists || 0) >= 1;
+    label = 'Postura Coletivo cumprida (+4 Confiança, +5 Torcida)';
+  } else if (posture === 'scorer') {
+    ok = (stats.goals || 0) >= 1;
+    label = 'Postura Artilheiro cumprida (+4 Confiança, +5 Torcida)';
+  } else if (posture === 'grit') {
+    ok = (stats.tackles || 0) >= 1 || rating >= 7.4;
+    label = 'Postura Raça cumprida (+4 Confiança, +5 Torcida)';
+  }
+  if (ok && career) {
+    career.coachTrust = Math.max(0, Math.min(100, (career.coachTrust || 50) + 4));
+    career.fanSupport = Math.max(0, Math.min(100, (career.fanSupport || 30) + 5));
+    return label;
+  }
+  return null;
+}
+
 function finishStreetMatch() {
   clearInterval(state.narrationTimer);
   audio.playWhistle('fulltime');
@@ -1012,6 +1153,7 @@ function finishStreetMatch() {
   state.mode = 'matchSummary';
   setActiveScreen('matchSummary');
   engine?.setMode('title');
+  renderSummaryBadges(m.rating, false, m.rating >= 7.5 ? '🔥 DESTAQUE DA RUA' : '');
   $('summary-round-label').textContent = 'Capítulo 1 · Futebol de Rua Concluído';
   $('summary-headline').textContent = 'Lenda da Rua!';
   $('summary-rating').textContent = m.rating.toFixed(1);
@@ -1084,7 +1226,7 @@ function finishTerraoVerdict() {
         peneiraStats: { ...m.stats, rating: Number(m.rating.toFixed(1)), scoutInterest: Math.round(m.scoutInterest) },
         energy: 100
       });
-      requestMarketOffers(careerData, 'all');
+      careerData.marketOffers = [];
       checkAndUnlockStoryEpisodes(careerData);
       state.career = careerData;
       saveCareer(careerData);
@@ -1110,14 +1252,19 @@ function finishLeagueMatch() {
     tackles: m.stats.tackles,
     endEnergy: m.energy
   });
+  const postureNote = evaluatePostureBonus(state.career, m.stats, m.rating);
   saveCareer(state.career);
   refreshTitleSaveStrip();
   state.mode = 'matchSummary';
   setActiveScreen('matchSummary');
   engine?.setHeroBanner(null);
   engine?.setMode('title');
+  renderSummaryBadges(m.rating, Boolean(result.becameChampion));
+  const personalized = !result.becameChampion && (m.stats.goals >= 2 || m.stats.assists >= 2)
+    ? `${result.headline} (${m.stats.goals}G · ${m.stats.assists}A)`
+    : result.headline;
   $('summary-round-label').textContent = `${m.contextLabel} · Fim de Jogo`;
-  $('summary-headline').textContent = result.headline;
+  $('summary-headline').textContent = personalized;
   $('summary-rating').textContent = m.rating.toFixed(1);
   $('summary-scoreboard').textContent = `${m.homeCode} ${m.scoreHome} × ${m.scoreAway} ${m.awayCode}`;
   $('summary-stats').innerHTML = `
@@ -1126,7 +1273,12 @@ function finishLeagueMatch() {
     <div class="stat-cell"><span>Saldo</span><strong>+${formatMoneyBRL(result.payout?.total || 0).replace('R$ ', '')}</strong></div>
     <div class="stat-cell"><span>Técnico</span><strong>${result.trustDelta >= 0 ? '+' : ''}${result.trustDelta}</strong></div>
   `;
-  const notes = result.notes.length ? result.notes : ['Mais uma rodada disputada!'];
+  const notes = result.notes.length ? [...result.notes] : ['Mais uma rodada disputada!'];
+  if (postureNote) notes.push(postureNote);
+  if (result.arrivedOffer) {
+    notes.push(`📩 Proposta chegou de ${result.arrivedOffer.clubName}!`);
+    showToast(`📩 Nova proposta de ${result.arrivedOffer.clubName}!`);
+  }
   $('summary-notes').innerHTML = notes.map((n) => `<li><span>${n}</span><span class="goal-status done">OK</span></li>`).join('');
   const btn = $('btn-summary-back-hub');
   btn.textContent = 'Voltar à Central da Carreira';
@@ -1146,12 +1298,14 @@ function finishSelecaoMatch() {
     tackles: m.stats.tackles,
     endEnergy: m.energy
   });
+  const postureNote = evaluatePostureBonus(state.career, m.stats, m.rating);
   saveCareer(state.career);
   refreshTitleSaveStrip();
   state.mode = 'matchSummary';
   setActiveScreen('matchSummary');
   engine?.setHeroBanner(null);
   engine?.setMode('title');
+  renderSummaryBadges(m.rating, Boolean(result.becameChampion));
   $('summary-round-label').textContent = `${m.contextLabel} · Seleção Brasileira`;
   $('summary-headline').textContent = result.headline;
   $('summary-rating').textContent = m.rating.toFixed(1);
@@ -1162,13 +1316,21 @@ function finishSelecaoMatch() {
     <div class="stat-cell"><span>Desarmes</span><strong>${m.stats.tackles}</strong></div>
     <div class="stat-cell"><span>Jogos BR</span><strong>${state.career.nationalTeam.caps}</strong></div>
   `;
-  $('summary-notes').innerHTML = result.notes.map((n) => `<li><span>${n}</span><span class="goal-status done">OK</span></li>`).join('');
+  const notes = postureNote ? [...result.notes, postureNote] : result.notes;
+  $('summary-notes').innerHTML = notes.map((n) => `<li><span>${n}</span><span class="goal-status done">OK</span></li>`).join('');
   const btn = $('btn-summary-back-hub');
   btn.textContent = 'Voltar à Central da Carreira';
   btn.onclick = () => openCareerHub('agenda');
 }
 
-/* === Career Hub (6 tabs: Jornada, Treinos, Casa 3D, Mercado, Loja, Clube) === */
+/* === Career Hub (6 tabs: Jornada, Treinos, Bens 3D, Mercado, Loja, Clube) === */
+function focusForLifeCategory(cat) {
+  if (cat === 'cars') return 'garage';
+  if (cat === 'furniture') return 'interior';
+  if (cat === 'style') return 'avatar';
+  return 'overview';
+}
+
 function setCareerTab(tabName) {
   const map = {
     agenda: 'ctab-agenda',
@@ -1188,6 +1350,10 @@ function setCareerTab(tabName) {
   });
 
   const isHouse = tabName === 'life';
+  if (!isHouse) {
+    state.houseExpanded = false;
+    $('screen-career').classList.remove('house-expanded');
+  }
   $('screen-career').classList.toggle('house-view-active', isHouse);
   $('house-3d-viewport').classList.toggle('hidden', !isHouse);
   const scroller = $('career-scroll');
@@ -1196,7 +1362,9 @@ function setCareerTab(tabName) {
   if (isHouse && state.career) {
     renderLifestylePanel();
     engine?.setHouseDiorama(state.career.lifestyle, state.career.trophies?.length || 0, buildHouseOptions(state.career));
+    engine?.setHouseFocus?.(focusForLifeCategory(state.lifeCategory));
     engine?.setMode('house');
+    requestAnimationFrame(() => engine?.updateHouseCameraFraming?.(true));
   } else if (state.mode === 'career' && state.career) {
     engine?.setVenue(getVenueForCareer(state.career));
     engine?.setMode('title');
@@ -1211,6 +1379,14 @@ function renderLifestylePanel() {
   $('house-level-badge').textContent = `Nível ${b.level} · ${b.title}`;
   const dnBtn = $('btn-house-daynight');
   if (dnBtn) dnBtn.textContent = state.houseNightMode ? '☀️ Dia' : '🌙 Noite';
+  const expandBtn = $('btn-house-expand');
+  if (expandBtn) expandBtn.textContent = state.houseExpanded ? '⊟ Reduzir' : '⛶ Ampliar';
+  const patrimonioEl = $('life-patrimonio-val');
+  if (patrimonioEl) patrimonioEl.textContent = formatMoneyBRL(calculatePatrimonioTotal(c, INVESTMENTS_CATALOG));
+  const homeEl = $('life-active-home');
+  if (homeEl) homeEl.textContent = getHomeById(ls.homeId).name;
+  const carEl = $('life-active-car');
+  if (carEl) carEl.textContent = getCarById(ls.carId).name;
   $('life-bonus-energy').textContent = `+${b.dailyEnergyBonus}`;
   $('life-bonus-xp').textContent = `×${b.trainXpMult.toFixed(2)}`;
   $('life-bonus-sponsor').textContent = `×${b.sponsorMult.toFixed(2)}`;
@@ -1473,7 +1649,6 @@ function renderCareerHub() {
   const idol = getIdolatryTier(c.fanSupport);
   const lifeB = getLifestyleBonuses(c);
   const activeAgent = getAgentById(c.agentId);
-  const followerMult = getFollowerImageMult(c);
   const activeSponsor = getSponsorById(c.sponsorId);
   const selecaoFx = getNextSelecaoFixture(c);
   const ch = getCurrentChapter(c);
@@ -1551,7 +1726,7 @@ function renderCareerHub() {
     <div class="stat-cell"><span>Média</span><strong>${avgRating}</strong></div>
   `;
 
-  // GingaGram & Imprensa
+  // GingaGram & Imprensa (interativo: curtir + responder)
   $('gingagram-followers').textContent = `${formatFollowers(c.reputation?.followers || 1500)} seg.`;
   $('gingagram-humility').textContent = `Humildade ${Math.round(c.reputation?.humility || 55)}%`;
   $('gingagram-stardom').textContent = `Estrelato ${Math.round(c.reputation?.stardom || 45)}%`;
@@ -1559,33 +1734,93 @@ function renderCareerHub() {
   const feedEl = $('gingagram-feed-list');
   if (feedEl) {
     feedEl.innerHTML = (c.socialFeed || []).slice(0, 3).map((post) => `
-      <article class="gingagram-post ${post.tone || 'positive'}">
+      <article class="gingagram-post ${post.tone || 'positive'}" data-post-id="${post.id}">
         <div class="gingagram-post-head">
           <strong>${post.handle}</strong>
           <span>${post.badge || 'FEED'} · ${post.timeLabel || 'Agora'}</span>
         </div>
         <p>${post.text}</p>
-        <span class="gingagram-post-likes">❤ ${formatFollowers(post.likes || 0)}</span>
+        ${post.reply ? `<div class="gingagram-reply"><strong>Você:</strong> ${post.reply}</div>` : ''}
+        <div class="gingagram-actions">
+          <button type="button" class="gingagram-action-btn${post.liked ? ' liked' : ''}" data-like-post="${post.id}">${post.liked ? '❤️' : '🤍'} ${formatFollowers(post.likes || 0)}</button>
+          ${post.reply ? '' : `
+            <button type="button" class="gingagram-action-btn" data-reply-post="${post.id}" data-reply-stance="humble">🙏 Humilde</button>
+            <button type="button" class="gingagram-action-btn" data-reply-post="${post.id}" data-reply-stance="star">😎 Estrela</button>
+          `}
+        </div>
       </article>
     `).join('');
+    feedEl.querySelectorAll('[data-like-post]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const res = toggleLikeSocialPost(c, btn.dataset.likePost);
+        if (res.ok) {
+          saveCareer(c);
+          renderCareerHub();
+          audio.playUiTick(res.liked ? 780 : 480);
+        }
+      });
+    });
+    feedEl.querySelectorAll('[data-reply-post]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const res = replyToSocialPost(c, btn.dataset.replyPost, btn.dataset.replyStance);
+        if (res.ok) {
+          saveCareer(c);
+          renderCareerHub();
+          audio.playUiTick(720);
+        }
+        showToast(res.message);
+      });
+    });
   }
 
   // Treinos
   const trainList = $('career-train-list');
   trainList.innerHTML = '';
-  const canTrain = c.calendar.dayIndex < 6 && c.energy >= 20 && c.season.phase !== 'complete';
+  const isSunday = c.calendar.dayIndex >= 6;
+  const isLowEnergy = c.energy < 20;
+  const isSeasonDone = c.season.phase === 'complete';
+  const canTrain = !isSunday && !isLowEnergy && !isSeasonDone;
+  const warnCard = $('train-warning-card');
+  const warnText = $('train-warning-text');
+  const warnCta = $('btn-train-warning-cta');
+  if (warnCard && warnText && warnCta) {
+    warnCard.classList.toggle('hidden', canTrain);
+    if (isSeasonDone) {
+      warnText.textContent = 'Temporada encerrada — inicie a próxima temporada na aba Jornada.';
+      warnCta.textContent = 'Ir para Jornada';
+      warnCta.onclick = () => setCareerTab('agenda');
+    } else if (isSunday) {
+      warnText.textContent = 'Hoje é dia de jogo! Os treinos reabrem após a partida.';
+      warnCta.textContent = 'Ir para o Jogo';
+      warnCta.onclick = () => { audio.unlock(); startLeagueMatch(); };
+    } else if (isLowEnergy) {
+      warnText.textContent = 'Fôlego abaixo de 20% — descanse 1 dia para evitar desgaste muscular.';
+      warnCta.textContent = 'Descansar 1 Dia';
+      warnCta.onclick = () => {
+        const r = restOneDay(c);
+        saveCareer(c);
+        renderCareerHub();
+        showToast(r.arrivedOffer ? `${r.message} 📩 Proposta de ${r.arrivedOffer.clubName}!` : r.message);
+      };
+    }
+  }
   ATTR_KEYS.forEach((key) => {
     const meta = ATTR_META[key];
     const baseVal = c.attrs[key];
     const effVal = effectiveAttrs[key];
     const bonus = effVal - baseVal;
     const xp = c.xp[key] || 0;
+    const leftXp = Math.max(0, 100 - xp);
+    const boostsOvr = willNextPointBoostOvr(c, key);
     const valText = bonus > 0 ? `${effVal} <small style="font-size:11px;color:var(--emerald)">(+${bonus})</small>` : `${baseVal}`;
     const row = document.createElement('div');
     row.className = 'train-row';
     row.innerHTML = `
       <div class="train-row-top">
-        <div class="train-row-title"><strong>${meta.label}</strong><span>${meta.code} · XP ${xp}/100</span></div>
+        <div class="train-row-title">
+          <strong>${meta.label} ${boostsOvr ? '<span class="ovr-boost-pill">⚡ +1 OVR</span>' : ''}</strong>
+          <span>${meta.code} · Faltam ${leftXp} XP p/ +1</span>
+        </div>
         <strong class="train-row-val">${valText}</strong>
       </div>
       <div class="meter-track"><div class="meter-fill energy" style="width:${xp}%"></div></div>
@@ -1598,14 +1833,42 @@ function renderCareerHub() {
       const res = trainAttribute(c, key, 1);
       saveCareer(c);
       renderCareerHub();
-      showToast(res.message);
+      showToast(res.arrivedOffer ? `${res.message} 📩 Proposta de ${res.arrivedOffer.clubName}!` : res.message);
     });
     row.querySelector(`[data-drill-train="${key}"]`).addEventListener('click', () => startInteractiveDrill(key));
     trainList.appendChild(row);
   });
 
+  // Mercado: Janela de Transferências & Pedido de Venda/Empréstimo
+  const win = getTransferWindowStatus(c);
+  const listedKind = c.transferStatus?.listedKind || null;
+  const winBadge = $('transfer-window-badge');
+  if (winBadge) {
+    winBadge.textContent = win.badge;
+    winBadge.classList.toggle('window-open', win.isOpen);
+    winBadge.classList.toggle('window-closed', !win.isOpen);
+  }
+  const winDetail = $('transfer-window-detail');
+  if (winDetail) winDetail.textContent = win.detail;
+  const reqTrBtn = $('btn-req-transfer');
+  const reqLoanBtn = $('btn-req-loan');
+  const cancelListBtn = $('btn-cancel-listing');
+  const listStatus = $('transfer-listing-status');
+  if (reqTrBtn) reqTrBtn.disabled = !win.isOpen || listedKind === 'transfer';
+  if (reqLoanBtn) reqLoanBtn.disabled = !win.isOpen || listedKind === 'loan';
+  if (cancelListBtn) cancelListBtn.classList.toggle('hidden', !listedKind);
+  if (listStatus) {
+    listStatus.textContent = listedKind === 'transfer'
+      ? '📡 À venda: empresário buscando clubes — propostas chegam ao avançar dias/jogos.'
+      : listedKind === 'loan'
+        ? '📡 Empréstimo pedido: propostas chegam gradualmente ao avançar dias/jogos.'
+        : win.isOpen
+          ? 'Você pode pedir venda ou empréstimo enquanto a janela estiver aberta.'
+          : 'Aguarde a janela abrir para pedir transferência ou empréstimo.';
+  }
+
   // Mercado: Empresário & Agenciamento
-  $('active-agent-badge').textContent = activeAgent.name.split(' ')[0];
+  $('active-agent-badge').textContent = activeAgent.name.split('·')[0].trim();
   const agentsList = $('agents-list');
   if (agentsList) {
     agentsList.innerHTML = '';
@@ -1647,10 +1910,16 @@ function renderCareerHub() {
     : 'Janela aberta para renegociar salário e luvas com o Diretor Rodrigo.';
   document.querySelectorAll('[data-negotiate]').forEach((btn) => { btn.disabled = ct.cooldownWeeks > 0; });
 
+  const offersHint = $('market-offers-hint');
+  if (offersHint) {
+    offersHint.textContent = (c.marketOffers?.length || 0) > 0
+      ? '✎ Edite o nome antes de assinar'
+      : 'Aguardando mercado';
+  }
   const marketList = $('market-offers-list');
   marketList.innerHTML = '';
   if (!c.marketOffers?.length) {
-    marketList.innerHTML = '<p class="energy-tip">Toque em “Pedir Empréstimo” ou “Buscar Propostas” para abrir negociações.</p>';
+    marketList.innerHTML = `<p class="energy-tip">${listedKind ? 'Aguardando clubes responderem ao seu pedido — avance dias ou jogue partidas!' : 'Nenhuma proposta na mesa ainda. Peça venda ou empréstimo durante a Janela de Transferências.'}</p>`;
   } else {
     c.marketOffers.forEach((offer, idx) => {
       const isEurope = offer.divisionId === 'europaLiga' || offer.divisionId === 'championsElite';
@@ -1666,21 +1935,18 @@ function renderCareerHub() {
               <span>${formatMoneyBRL(offer.weeklySalary)}/sem · Luvas ${formatMoneyBRL(offer.signingBonus)}</span>
             </div>
           </div>
-          <button type="button" class="btn btn-primary btn-mini">Assinar</button>
+        </div>
+        <div class="market-offer-actions">
+          <button type="button" class="btn btn-primary btn-mini" data-sign-offer="${offer.id}">✍️ Assinar</button>
+          <button type="button" class="btn btn-secondary btn-mini" data-reject-offer="${offer.id}">✕ Recusar</button>
         </div>
       `;
       const input = row.querySelector('.offer-name-input');
-      row.querySelector('button').addEventListener('click', () => {
-        const res = acceptCareerOffer(c, offer.id, input.value);
-        if (res.ok) {
-          saveCareer(c);
-          state.player = buildCareerPlayerConfig(c);
-          engine?.setPlayerConfig(state.player);
-          refreshTitleSaveStrip();
-          renderCareerHub();
-          hapticGoal();
-        }
-        showToast(res.message);
+      row.querySelector('[data-sign-offer]').addEventListener('click', () => {
+        openContractModal('sign', offer, input.value);
+      });
+      row.querySelector('[data-reject-offer]').addEventListener('click', () => {
+        openContractModal('reject', offer, input.value);
       });
       marketList.appendChild(row);
     });
@@ -1700,27 +1966,50 @@ function renderCareerHub() {
   $('selecao-market-status').textContent = selecaoFx
     ? `Convocado! Próximo duelo: Brasil × ${selecaoFx.opponent.name} (${selecaoFx.label}).`
     : 'Brilhe em campo, suba seu OVR e chegue à elite europeia para acelerar a convocação!';
-  $('ballon-dor-count').textContent = `${c.careerTotals?.ballonDor || 0} Bola(s) de Ouro`;
-  $('career-trophies-list').innerHTML = c.trophies?.length
-    ? c.trophies.map((t) => `<span class="trophy-pill ${t.kind === 'ballonDor' ? 'ballon' : t.kind === 'world' ? 'world' : ''}">${t.kind === 'ballonDor' ? '★ ' : t.kind === 'world' ? 'BR ' : ''}${t.label}</span>`).join('')
-    : '<p class="energy-tip">Vença ligas, a Copa das Nações ou conquiste a Bola de Ouro para encher sua galeria 3D!</p>';
+  const ballonCount = (c.trophies || []).filter((t) => t.kind === 'ballonDor').length;
+  $('ballon-dor-count').textContent = `${ballonCount} Bola(s) de Ouro`;
+  const renderTrophyBadges = (containerId) => {
+    const el = $(containerId);
+    if (!el) return;
+    if (!c.trophies?.length) {
+      el.innerHTML = '<p class="energy-tip">Vença ligas, a Copa das Nações ou conquiste a Bola de Ouro para encher sua galeria 3D!</p>';
+      return;
+    }
+    el.innerHTML = c.trophies
+      .map((t, i) => `<button type="button" class="trophy-pill ${t.kind === 'ballonDor' ? 'ballon' : t.kind === 'world' ? 'world' : ''}" data-trophy-idx="${i}">${t.kind === 'ballonDor' ? '★ ' : t.kind === 'world' ? 'BR ' : '🏆 '}${t.label}</button>`)
+      .join('');
+    el.querySelectorAll('[data-trophy-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = c.trophies[Number(btn.dataset.trophyIdx)];
+        if (t) showToast(`🏆 ${t.label}${t.club ? ` · ${t.club}` : ''}`);
+      });
+    });
+  };
+  renderTrophyBadges('career-trophies-list');
 
-  // Loja
+  // Loja (fórmula unificada de Valor de Imagem)
+  const imgBreakdown = getImageMultiplierBreakdown(c, idol.imageMult, lifeB.sponsorMult);
   $('shop-wallet-val').textContent = formatMoneyBRL(c.wallet);
   $('shop-sponsor-val').textContent = activeSponsor ? activeSponsor.name : 'Nenhum';
-  $('shop-image-mult').textContent = `Imagem ×${(idol.imageMult * lifeB.sponsorMult * followerMult * (activeAgent?.sponsorBoost || 1)).toFixed(2)}`;
+  $('shop-image-mult').textContent = `Imagem ×${imgBreakdown.totalMult.toFixed(2)}`;
+  const formulaEl = $('shop-image-formula');
+  if (formulaEl) {
+    formulaEl.textContent = `Torcida ×${imgBreakdown.idolMult.toFixed(2)} · Casa ×${imgBreakdown.houseMult.toFixed(2)} · Seguidores ×${imgBreakdown.followerMult.toFixed(2)} · Agente ×${imgBreakdown.agentMult.toFixed(2)}`;
+  }
   const sponsorsList = $('sponsors-list');
   sponsorsList.innerHTML = '';
   SPONSORS_CATALOG.forEach((sp) => {
     const isActive = c.sponsorId === sp.id;
-    const eligible = ovr >= sp.minOvr && (c.fanSupport || 0) >= sp.minFan;
+    const fan = Math.round(c.fanSupport || 0);
+    const eligible = ovr >= sp.minOvr && fan >= sp.minFan;
+    const progress = eligible ? '✓ Requisitos atingidos' : `Falta: ${ovr < sp.minOvr ? `OVR ${sp.minOvr - ovr}+ ` : ''}${fan < sp.minFan ? `Torcida +${sp.minFan - fan}%` : ''}`;
     const row = document.createElement('div');
     row.className = `sponsor-row${isActive ? ' active' : ''}`;
     row.innerHTML = `
       <div class="sponsor-info">
         <strong>${sp.name} · ${sp.tier}</strong>
         <span>${formatMoneyBRL(sp.weeklyPay)}/sem · Gol +${formatMoneyBRL(sp.goalBonus)} · Vit. +${formatMoneyBRL(sp.winBonus)}</span>
-        <span style="color:${eligible ? 'var(--emerald)' : 'var(--chalk-dim)'}">Req: OVR ${sp.minOvr}+ · Torcida ${sp.minFan}%+</span>
+        <span style="color:${eligible ? 'var(--emerald)' : 'var(--chalk-dim)'}">Req: OVR ${sp.minOvr}+ · Torcida ${sp.minFan}%+ · ${progress}</span>
       </div>
       <div class="shop-action-col">
         <button type="button" class="btn ${isActive ? 'btn-secondary' : 'btn-primary'} btn-mini" ${isActive || !eligible ? 'disabled' : ''}>${isActive ? 'Ativo' : 'Assinar'}</button>
@@ -1766,7 +2055,7 @@ function renderCareerHub() {
     bootsList.appendChild(row);
   });
 
-  // Clube (Técnico, Tabela, Artilharia, Histórico)
+  // Clube (Técnico, Tabela, Artilharia, Museu)
   $('coach-reply-box').textContent = c.lastCoachReply;
   $('val-trust').textContent = `${Math.round(c.coachTrust)}%`;
   $('bar-trust').style.width = `${Math.round(c.coachTrust)}%`;
@@ -1775,7 +2064,7 @@ function renderCareerHub() {
   $('val-fans').textContent = `${Math.round(c.fanSupport)}%`;
   $('bar-fans').style.width = `${Math.round(c.fanSupport)}%`;
   $('val-idolatry-tier').textContent = idol.label;
-  $('val-idolatry-mult').textContent = `Imagem ×${(idol.imageMult * followerMult).toFixed(2)}${idol.bannerPrefix ? ' · Faixa 3D!' : ''}`;
+  $('val-idolatry-mult').textContent = `Imagem ×${imgBreakdown.totalMult.toFixed(2)}${idol.bannerPrefix ? ' · Faixa 3D!' : ''}`;
 
   // Química de Dupla em Campo
   const partners = ensureSquadPartners(c);
@@ -1792,6 +2081,7 @@ function renderCareerHub() {
     .map((o) => `<li><span>${o.title}<br/><small style="color:var(--chalk-dim)">${o.desc}</small></span><span class="goal-status ${o.done ? 'done' : 'pending'}">${o.done ? '✓ ' : ''}${o.current}/${o.target}</span></li>`)
     .join('');
   document.querySelectorAll('[data-talk]').forEach((btn) => { btn.disabled = c.coachTalkedThisWeek; });
+  $('coach-talk-status')?.classList.toggle('hidden', !c.coachTalkedThisWeek);
 
   $('table-div-title').textContent = `${c.season.divisionName} · ${c.calendar.year}`;
   const tbody = $('career-standings-body');
@@ -1817,18 +2107,18 @@ function renderCareerHub() {
     tbody.appendChild(tr);
   });
 
-  // Artilharia & Garçons
+  // Artilharia & Garçons (rank real + Você ★ sempre visível)
   const boards = getLeagueLeaderboards(c);
   $('leaders-scorers-list').innerHTML = boards.scorers.map((p, idx) => `
     <div class="leader-row${p.isPlayer ? ' is-player' : ''}">
-      <span>${idx + 1}</span>
+      <span>${p.rank || idx + 1}</span>
       <div class="leader-meta"><span>${p.name}</span><small>${p.clubName} (${p.clubCode})</small></div>
       <strong>${p.goals} G</strong>
     </div>
   `).join('');
   $('leaders-assists-list').innerHTML = boards.assisters.map((p, idx) => `
     <div class="leader-row${p.isPlayer ? ' is-player' : ''}">
-      <span>${idx + 1}</span>
+      <span>${p.rank || idx + 1}</span>
       <div class="leader-meta"><span>${p.name}</span><small>${p.clubName} (${p.clubCode})</small></div>
       <strong>${p.assists} A</strong>
     </div>
@@ -1844,6 +2134,7 @@ function renderCareerHub() {
     <div class="stat-cell"><span>Assists</span><strong>${tot.assists || 0}</strong></div>
     <div class="stat-cell"><span>Taças</span><strong>${(c.trophies || []).length}</strong></div>
   `;
+  renderTrophyBadges('history-trophies-row');
   $('history-seasons-list').innerHTML = hist.length
     ? [...hist].reverse().map((s) => `
       <div class="history-season-card${s.champion ? ' champion' : ''}">
@@ -1868,12 +2159,108 @@ function renderCareerHub() {
 
   // Bottom navigation live notification dots
   $('nav-dot-agenda')?.classList.toggle('hidden', !(pendingEp || c.pendingPressDilemma || hasInjury || selecaoFx));
-  $('nav-dot-train')?.classList.toggle('hidden', !(c.calendar.dayIndex < 6 && c.energy >= 40 && c.season.phase !== 'complete'));
-  $('nav-dot-market')?.classList.toggle('hidden', !(ct.cooldownWeeks === 0 && (c.marketOffers?.length || 0) > 0));
+  $('nav-dot-train')?.classList.toggle('hidden', !(canTrain && c.energy >= 40));
+  $('nav-dot-market')?.classList.toggle('hidden', !((c.marketOffers?.length || 0) > 0));
+}
+
+function openContractModal(mode, offer, customClubName = '') {
+  const c = state.career;
+  if (!c || !offer) return;
+  const clubName = (customClubName || '').trim() || offer.clubName;
+  state.pendingContractAction = { mode, offer, clubName, busy: false };
+
+  const isSign = mode === 'sign';
+  $('contract-modal-badge').textContent = isSign ? 'CONTRATO OFICIAL' : 'RECUSA FORMAL';
+  $('contract-modal-title').textContent = isSign ? 'Proposta de Atleta Profissional' : 'Recusar Proposta Recebida';
+  $('contract-modal-club').textContent = `${clubName} · ${offer.divisionShort}`;
+  $('contract-modal-player').textContent = `${c.player.name} #${c.player.jerseyNumber}`;
+  $('contract-modal-kind').textContent = offer.kind === 'loan' ? 'Empréstimo' : 'Transferência';
+  $('contract-modal-salary').textContent = `${formatMoneyBRL(offer.weeklySalary)}/sem`;
+  $('contract-modal-bonus').textContent = formatMoneyBRL(offer.signingBonus);
+  $('contract-sig-name').textContent = c.player.name;
+
+  const sigPath = $('contract-sig-path');
+  if (sigPath) {
+    sigPath.classList.remove('animate');
+    sigPath.style.strokeDasharray = '420';
+    sigPath.style.strokeDashoffset = '420';
+    sigPath.setAttribute('stroke', isSign ? '#1e3a8a' : '#b91c1c');
+    void sigPath.getBoundingClientRect();
+  }
+  const stamp = $('contract-stamp');
+  if (stamp) {
+    stamp.className = 'contract-stamp hidden';
+    stamp.textContent = isSign ? 'ASSINADO · OFICIAL' : 'PROPOSTA RECUSADA';
+  }
+  const confirmBtn = $('btn-contract-confirm');
+  const cancelBtn = $('btn-contract-cancel');
+  if (confirmBtn) {
+    confirmBtn.disabled = false;
+    confirmBtn.textContent = isSign ? '✍️ Assinar Contrato' : '✕ Confirmar Recusa';
+    confirmBtn.className = `btn ${isSign ? 'btn-primary' : 'btn-danger'} btn-grow`;
+  }
+  if (cancelBtn) cancelBtn.disabled = false;
+  $('modal-contract')?.classList.remove('hidden');
+}
+
+function confirmContractModal() {
+  const act = state.pendingContractAction;
+  const c = state.career;
+  if (!act || !c || act.busy) return;
+  act.busy = true;
+  const isSign = act.mode === 'sign';
+  $('btn-contract-confirm').disabled = true;
+  $('btn-contract-cancel').disabled = true;
+
+  const sigPath = $('contract-sig-path');
+  if (sigPath && isSign) sigPath.classList.add('animate');
+
+  const delayStamp = isSign ? 420 : 120;
+  setTimeout(() => {
+    const stamp = $('contract-stamp');
+    if (stamp) {
+      stamp.textContent = isSign ? 'ASSINADO · OFICIAL' : 'PROPOSTA RECUSADA';
+      stamp.className = `contract-stamp ${isSign ? 'signed' : 'rejected'} slam`;
+    }
+    audio.playContractStamp?.(isSign);
+    if (isSign) hapticGoal();
+    else hapticImpact('medium');
+  }, delayStamp);
+
+  setTimeout(() => {
+    const res = isSign
+      ? acceptCareerOffer(c, act.offer.id, act.clubName)
+      : rejectCareerOffer(c, act.offer.id);
+    if (res.ok) {
+      saveCareer(c);
+      if (isSign) {
+        state.player = buildCareerPlayerConfig(c);
+        engine?.setPlayerConfig(state.player);
+      }
+      refreshTitleSaveStrip();
+      renderCareerHub();
+    }
+    state.pendingContractAction = null;
+    $('modal-contract')?.classList.add('hidden');
+    showToast(res.message);
+  }, delayStamp + 760);
+}
+
+function openJournalModal() {
+  const c = state.career;
+  const entries = c?.story?.journal || state.seedStory?.journal || [];
+  const list = $('journal-entries-list');
+  if (list) {
+    list.innerHTML = entries.length
+      ? [...entries].reverse().map((entry, idx) => `<li><span>${entry}</span><span class="goal-status done">#${entries.length - idx}</span></li>`).join('')
+      : '<li><span>Sua história está apenas começando. Cada decisão ficará registrada aqui!</span><span class="goal-status pending">CAP. 1</span></li>';
+  }
+  $('modal-journal')?.classList.remove('hidden');
 }
 
 function openCareerHub(tab = 'agenda') {
   clearInterval(state.narrationTimer);
+  clearTimeout(state.kickoffDelayTimer);
   if (!state.career) state.career = loadCareer();
   if (!state.career) { openCreator(); return; }
   ensureCareerInitialized(state.career);
@@ -1893,12 +2280,14 @@ function openCareerHub(tab = 'agenda') {
 function startInteractiveDrill(attrKey) {
   const meta = ATTR_META[attrKey];
   if (!meta) return;
+  clearTimeout(state.kickoffDelayTimer);
   state.mode = 'drill';
   state.drill = { attrKey, rep: 0, maxReps: 3, hits: 0 };
   Object.values(screens).forEach((el) => el.classList.remove('active'));
   $('btn-home-quick').classList.remove('hidden');
   $('hud-play').classList.remove('hidden', 'training-active');
   $('training-toolbar').classList.add('hidden');
+  $('training-streak-pill')?.classList.add('hidden');
   const venue = getVenueForCareer(state.career);
   state.player = buildCareerPlayerConfig(state.career);
   engine?.setVenue(venue);
@@ -1925,6 +2314,7 @@ function launchNextDrillRep() {
 
 function startTraining(type = 'attack') {
   clearInterval(state.narrationTimer);
+  clearTimeout(state.kickoffDelayTimer);
   state.mode = 'training';
   state.trainingType = type;
   Object.values(screens).forEach((el) => el.classList.remove('active'));
@@ -1960,6 +2350,11 @@ function startTrainingPlay(type) {
   $('btn-play-rewind').classList.add('hidden');
   $('play-retry-row').classList.add('hidden');
   $('play-telemetry').classList.add('hidden');
+  const streakPill = $('training-streak-pill');
+  if (streakPill) {
+    streakPill.textContent = `🔥 Sequência: ${state.trainingStreak} · Recorde: ${state.trainingBestStreak}`;
+    streakPill.classList.remove('hidden');
+  }
   const labels = {
     attack: 'TREINO · ATAQUE',
     buildup: 'TREINO · SAÍDA',
@@ -1977,16 +2372,28 @@ function startTrainingPlay(type) {
   engine?.setupPlay({ type, label: labels[type], difficulty: 0.95, venue: v.id });
 }
 
+function applyTitleCoverAthlete() {
+  if (!engine) return;
+  if (state.savedCareer) {
+    engine.setVenue(getVenueForCareer(state.savedCareer));
+    engine.setPlayerConfig(buildCareerPlayerConfig(state.savedCareer));
+    applyHeroBannerForCareer(state.savedCareer, false);
+  } else {
+    engine.setVenue('stadium');
+    engine.setHeroBanner(null);
+    engine.setPlayerConfig(state.player);
+  }
+  engine.setMode('title');
+}
+
 function goHome() {
   clearInterval(state.narrationTimer);
+  clearTimeout(state.kickoffDelayTimer);
   state.drill = null;
   state.mode = 'title';
   refreshTitleSaveStrip();
   setActiveScreen('title');
-  engine?.setVenue('stadium');
-  engine?.setHeroBanner(null);
-  engine?.setPlayerConfig(state.player);
-  engine?.setMode('title');
+  applyTitleCoverAthlete();
   audio.setCrowdTension(0.18);
 }
 
@@ -2019,23 +2426,65 @@ function bindUI() {
   });
   $('btn-free-training').addEventListener('click', () => { audio.unlock(); startTraining('attack'); });
 
-  // Creator tabs (guided stepper 1 → 2 → 3)
+  // Creator tabs (diretos, sem stepper forçado)
   document.querySelectorAll('#screen-creator .tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => activateCreatorTab(btn.id));
   });
-  $('btn-creator-next')?.addEventListener('click', () => {
-    const order = ['tab-profile', 'tab-appearance', 'tab-kit'];
-    const cur = order.findIndex((id) => $(id)?.classList.contains('active'));
-    const next = order[Math.min(order.length - 1, Math.max(0, cur) + 1)];
-    activateCreatorTab(next);
+
+  // Pre-match posture selector
+  document.querySelectorAll('#briefing-posture-row [data-posture]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#briefing-posture-row [data-posture]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.matchPosture = btn.dataset.posture;
+      audio.playUiTick(660);
+    });
   });
 
-  // Career Hub 6 tabs
+  // Career Hub 6 tabs (rodapé direto)
   document.querySelectorAll('#screen-career .tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => setCareerTab(btn.getAttribute('aria-controls').replace('cpanel-', '')));
+    btn.addEventListener('click', () => {
+      audio.playUiTick(620);
+      setCareerTab(btn.getAttribute('aria-controls').replace('cpanel-', ''));
+    });
   });
 
-  // 3D House viewport touch rotation + Day/Night toggle
+  // Jornada quick links & Diário modal
+  $('btn-quick-assets')?.addEventListener('click', () => {
+    state.lifeCategory = 'homes';
+    setCareerTab('life');
+    audio.playUiTick(640);
+  });
+  $('btn-quick-table')?.addEventListener('click', () => {
+    state.clubSubTab = 'table';
+    setCareerTab('coach');
+    renderCareerHub();
+    audio.playUiTick(640);
+  });
+  $('btn-quick-journal')?.addEventListener('click', () => {
+    openJournalModal();
+    audio.playUiTick(640);
+  });
+  $('btn-close-journal')?.addEventListener('click', () => $('modal-journal')?.classList.add('hidden'));
+  $('modal-journal')?.addEventListener('click', (e) => {
+    if (e.target === $('modal-journal')) $('modal-journal').classList.add('hidden');
+  });
+
+  // Contract animated modal
+  $('btn-contract-cancel')?.addEventListener('click', () => {
+    if (state.pendingContractAction?.busy) return;
+    state.pendingContractAction = null;
+    $('modal-contract')?.classList.add('hidden');
+  });
+  $('btn-contract-confirm')?.addEventListener('click', confirmContractModal);
+  $('modal-contract')?.addEventListener('click', (e) => {
+    if (e.target === $('modal-contract') && !state.pendingContractAction?.busy) {
+      state.pendingContractAction = null;
+      $('modal-contract').classList.add('hidden');
+    }
+  });
+
+  // 3D House viewport touch rotation + Toda / Ampliar / Dia-Noite toggles
   const hvp = $('house-3d-viewport');
   if (hvp && !hvp.dataset.bound) {
     hvp.dataset.bound = '1';
@@ -2053,23 +2502,40 @@ function bindUI() {
     });
     window.addEventListener('pointerup', () => { drag = false; });
   }
+  $('btn-house-overview')?.addEventListener('click', () => {
+    engine?.setHouseFocus?.('overview');
+    audio.playUiTick(660);
+  });
+  $('btn-house-expand')?.addEventListener('click', () => {
+    state.houseExpanded = !state.houseExpanded;
+    $('screen-career')?.classList.toggle('house-expanded', state.houseExpanded);
+    const btn = $('btn-house-expand');
+    if (btn) btn.textContent = state.houseExpanded ? '⊟ Reduzir' : '⛶ Ampliar';
+    requestAnimationFrame(() => engine?.updateHouseCameraFraming?.(false));
+    setTimeout(() => engine?.updateHouseCameraFraming?.(false), 180);
+    audio.playUiTick(state.houseExpanded ? 740 : 540);
+  });
   $('btn-house-daynight').addEventListener('click', () => {
     state.houseNightMode = !state.houseNightMode;
     $('btn-house-daynight').textContent = state.houseNightMode ? '☀️ Dia' : '🌙 Noite';
     if (state.career) {
       engine?.setHouseDiorama(state.career.lifestyle, state.career.trophies?.length || 0, buildHouseOptions(state.career));
+      engine?.updateHouseCameraFraming?.(false);
     }
+    audio.playUiTick(600);
   });
 
-  // Lifestyle category tabs
+  // Lifestyle category tabs (also focus camera cleanly!)
   document.querySelectorAll('.life-cat-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.lifeCategory = btn.dataset.lifeCat;
+      engine?.setHouseFocus?.(focusForLifeCategory(state.lifeCategory));
       renderLifestylePanel();
+      audio.playUiTick(640);
     });
   });
 
-  // Club 4-way sub-toggle (Técnico / Tabela / Artilharia / Histórico)
+  // Club 4-way sub-toggle (Técnico / Tabela / Artilharia / Museu)
   $('btn-club-sub-coach').addEventListener('click', () => { state.clubSubTab = 'coach'; renderCareerHub(); });
   $('btn-club-sub-table').addEventListener('click', () => { state.clubSubTab = 'table'; renderCareerHub(); });
   $('btn-club-sub-leaders').addEventListener('click', () => { state.clubSubTab = 'leaders'; renderCareerHub(); });
@@ -2129,7 +2595,7 @@ function bindUI() {
     const res = restOneDay(state.career);
     saveCareer(state.career);
     renderCareerHub();
-    showToast(res.message);
+    showToast(res.arrivedOffer ? `${res.message} 📩 Proposta de ${res.arrivedOffer.clubName}!` : res.message);
   });
   $('btn-go-match').addEventListener('click', () => { audio.unlock(); startLeagueMatch(); });
   $('btn-go-selecao').addEventListener('click', () => { audio.unlock(); startSelecaoMatch(); });
@@ -2156,17 +2622,33 @@ function bindUI() {
   });
   $('btn-req-loan').addEventListener('click', () => {
     if (!state.career) return;
-    requestMarketOffers(state.career, 'loan');
-    saveCareer(state.career);
-    renderCareerHub();
-    showToast('Propostas de empréstimo atualizadas!');
+    const res = setTransferListingRequest(state.career, 'loan');
+    if (res.ok) {
+      saveCareer(state.career);
+      renderCareerHub();
+      audio.playUiTick(700);
+    }
+    showToast(res.message);
   });
   $('btn-req-transfer').addEventListener('click', () => {
     if (!state.career) return;
-    requestMarketOffers(state.career, 'all');
-    saveCareer(state.career);
-    renderCareerHub();
-    showToast('Novas propostas de transferência chegaram!');
+    const res = setTransferListingRequest(state.career, 'transfer');
+    if (res.ok) {
+      saveCareer(state.career);
+      renderCareerHub();
+      audio.playUiTick(700);
+    }
+    showToast(res.message);
+  });
+  $('btn-cancel-listing')?.addEventListener('click', () => {
+    if (!state.career) return;
+    const res = setTransferListingRequest(state.career, null);
+    if (res.ok) {
+      saveCareer(state.career);
+      renderCareerHub();
+      audio.playUiTick(500);
+    }
+    showToast(res.message);
   });
 
   document.querySelectorAll('[data-talk]').forEach((btn) => {
@@ -2195,7 +2677,7 @@ function bindUI() {
     }
   });
 
-  // Creator inputs
+  // Creator inputs (with tactile tick + live preview pose / face zoom)
   $('input-player-name').addEventListener('input', (e) => { state.player.name = e.target.value; });
   $('input-jersey-number').addEventListener('input', (e) => {
     const n = Number(e.target.value);
@@ -2209,6 +2691,7 @@ function bindUI() {
       document.querySelectorAll('[data-age]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       state.player.age = Number(btn.dataset.age);
+      audio.playUiTick(600);
     });
   });
   document.querySelectorAll('[data-foot]').forEach((btn) => {
@@ -2217,6 +2700,7 @@ function bindUI() {
       btn.classList.add('active');
       state.player.foot = btn.dataset.foot;
       engine?.setPlayerConfig(state.player);
+      audio.playUiTick(640);
     });
   });
   document.querySelectorAll('[data-pos]').forEach((btn) => {
@@ -2225,16 +2709,29 @@ function bindUI() {
       btn.classList.add('active');
       state.player.position = btn.dataset.pos;
       renderCreatorAttributes();
+      audio.playUiTick(700);
     });
   });
-  buildSwatches('skin-swatches', SKIN_TONES, state.player.skinTone, (hex) => { state.player.skinTone = hex; engine?.setPlayerConfig(state.player); });
-  buildSwatches('hair-colors', HAIR_COLORS, state.player.hairColor, (hex) => { state.player.hairColor = hex; engine?.setPlayerConfig(state.player); });
+  buildSwatches('skin-swatches', SKIN_TONES, state.player.skinTone, (hex) => {
+    state.player.skinTone = hex;
+    engine?.setPlayerConfig(state.player);
+    engine?.triggerCreatorPreview?.(null, true);
+    audio.playUiTick(660);
+  });
+  buildSwatches('hair-colors', HAIR_COLORS, state.player.hairColor, (hex) => {
+    state.player.hairColor = hex;
+    engine?.setPlayerConfig(state.player);
+    engine?.triggerCreatorPreview?.(null, true);
+    audio.playUiTick(660);
+  });
   document.querySelectorAll('[data-hair]').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-hair]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       state.player.hairStyle = btn.dataset.hair;
       engine?.setPlayerConfig(state.player);
+      engine?.triggerCreatorPreview?.(null, true);
+      audio.playUiTick(680);
     });
   });
   document.querySelectorAll('[data-beard]').forEach((btn) => {
@@ -2243,6 +2740,8 @@ function bindUI() {
       btn.classList.add('active');
       state.player.beardStyle = btn.dataset.beard;
       engine?.setPlayerConfig(state.player);
+      engine?.triggerCreatorPreview?.(null, true);
+      audio.playUiTick(680);
     });
   });
   document.querySelectorAll('[data-accessory]').forEach((btn) => {
@@ -2251,6 +2750,8 @@ function bindUI() {
       btn.classList.add('active');
       state.player.accessory = btn.dataset.accessory;
       engine?.setPlayerConfig(state.player);
+      engine?.triggerCreatorPreview?.('arms', true);
+      audio.playUiTick(700);
     });
   });
   document.querySelectorAll('[data-celebration]').forEach((btn) => {
@@ -2259,6 +2760,8 @@ function bindUI() {
       btn.classList.add('active');
       state.player.celebrationStyle = btn.dataset.celebration;
       engine?.setPlayerConfig(state.player);
+      engine?.triggerCreatorPreview?.(btn.dataset.celebration, false);
+      audio.playUiTick(760);
     });
   });
   document.querySelectorAll('[data-shirt]').forEach((btn) => {
@@ -2267,6 +2770,7 @@ function bindUI() {
       btn.classList.add('active');
       state.player.shirtStyle = btn.dataset.shirt;
       engine?.setPlayerConfig(state.player);
+      audio.playUiTick(640);
     });
   });
   document.querySelectorAll('[data-sleeve]').forEach((btn) => {
@@ -2275,6 +2779,7 @@ function bindUI() {
       btn.classList.add('active');
       state.player.sleeve = btn.dataset.sleeve;
       engine?.setPlayerConfig(state.player);
+      audio.playUiTick(640);
     });
   });
   document.querySelectorAll('[data-sock]').forEach((btn) => {
@@ -2283,9 +2788,14 @@ function bindUI() {
       btn.classList.add('active');
       state.player.sockHeight = btn.dataset.sock;
       engine?.setPlayerConfig(state.player);
+      audio.playUiTick(640);
     });
   });
-  buildSwatches('boot-swatches', BOOT_COLORS, state.player.bootColor, (hex) => { state.player.bootColor = hex; engine?.setPlayerConfig(state.player); });
+  buildSwatches('boot-swatches', BOOT_COLORS, state.player.bootColor, (hex) => {
+    state.player.bootColor = hex;
+    engine?.setPlayerConfig(state.player);
+    audio.playUiTick(660);
+  });
   buildKitButtons();
 
   $('btn-creator-back').addEventListener('click', goHome);
@@ -2293,7 +2803,10 @@ function bindUI() {
   $('btn-kickoff').addEventListener('click', kickoffMatch);
 
   document.querySelectorAll('.mode-btn').forEach((btn) => {
-    btn.addEventListener('click', () => startTrainingPlay(btn.dataset.train));
+    btn.addEventListener('click', () => {
+      audio.playUiTick(620);
+      startTrainingPlay(btn.dataset.train);
+    });
   });
   $('btn-training-venue').addEventListener('click', () => {
     state.trainingVenueIdx = (state.trainingVenueIdx + 1) % TRAINING_VENUES.length;
@@ -2314,22 +2827,51 @@ function bindUI() {
   $('btn-verdict-replay').addEventListener('click', startTerraoIntroMatch);
   $('btn-verdict-training').addEventListener('click', () => startTraining('attack'));
 
-  // Install / Backup Modal
-  $('btn-open-install').addEventListener('click', () => { $('modal-install').classList.remove('hidden'); $('backup-feedback').textContent = ''; });
+  // Install / Backup Modal (2-step preview before overwriting existing career)
+  const resetImportPreview = () => {
+    state.pendingImportCareer = null;
+    $('backup-preview-box')?.classList.add('hidden');
+    if ($('btn-import-backup')) $('btn-import-backup').textContent = 'Importar Código';
+  };
+  $('btn-open-install').addEventListener('click', () => {
+    $('modal-install').classList.remove('hidden');
+    $('backup-feedback').textContent = '';
+    resetImportPreview();
+  });
   $('btn-close-install').addEventListener('click', () => $('modal-install').classList.add('hidden'));
   $('modal-install').addEventListener('click', (e) => { if (e.target === $('modal-install')) $('modal-install').classList.add('hidden'); });
+  $('textarea-backup')?.addEventListener('input', resetImportPreview);
   $('btn-export-backup').addEventListener('click', async () => {
-    const code = exportBackupCode(state.career);
+    const code = exportBackupCode(state.career || state.savedCareer);
     if (!code) { $('backup-feedback').textContent = 'Conclua o modo história ou assine na Base para exportar.'; return; }
     $('textarea-backup').value = code;
     try { await navigator.clipboard.writeText(code); $('backup-feedback').textContent = 'Código copiado!'; } catch { $('backup-feedback').textContent = 'Código gerado acima.'; }
   });
   $('btn-import-backup').addEventListener('click', () => {
-    const res = importBackupCode($('textarea-backup').value);
-    if (!res.ok) { $('backup-feedback').textContent = res.error; return; }
-    state.career = ensureCareerInitialized(res.career);
+    if (!state.pendingImportCareer) {
+      const res = importBackupCode($('textarea-backup').value);
+      if (!res.ok) { $('backup-feedback').textContent = res.error; return; }
+      const previewCareer = ensureCareerInitialized(res.career);
+      if (state.savedCareer) {
+        state.pendingImportCareer = previewCareer;
+        const pOvr = getEffectiveCareerOvr(previewCareer);
+        const box = $('backup-preview-box');
+        if (box) {
+          box.innerHTML = `<strong>Backup encontrado:</strong> ${previewCareer.player?.name || 'Atleta'} · ${previewCareer.club?.name || 'Base'} · OVR ${pOvr}.<br/><small>Toque em “Confirmar Importação” para substituir a carreira atual.</small>`;
+          box.classList.remove('hidden');
+        }
+        $('btn-import-backup').textContent = 'Confirmar Importação';
+        $('backup-feedback').textContent = '';
+        return;
+      }
+      state.pendingImportCareer = previewCareer;
+    }
+    state.career = state.pendingImportCareer;
+    saveCareer(state.career);
     state.player = buildCareerPlayerConfig(state.career);
+    resetImportPreview();
     refreshTitleSaveStrip();
+    applyTitleCoverAthlete();
     $('backup-feedback').textContent = `Carreira restaurada: ${state.career.player.name}!`;
     showToast('Backup importado com sucesso!');
   });
@@ -2346,9 +2888,7 @@ function boot() {
       onPlayStateChange: handlePlayStateChange,
       onPlayEvent: handlePlayEvent
     });
-    engine.setVenue('stadium');
-    engine.setPlayerConfig(state.player);
-    engine.setMode('title');
+    applyTitleCoverAthlete();
   } catch (err) {
     console.error('WebGL boot failed:', err);
     $('webgl-error').classList.remove('hidden');

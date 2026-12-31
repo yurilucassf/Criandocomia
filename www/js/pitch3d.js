@@ -558,7 +558,8 @@ export class Pitch3DEngine {
     this.teamActors = [];
     this.teammates = [];
     this.opponents = [];
-    this.gkState = { active: false, startX: 0, targetX: 0, targetY: 1.0, delay: 0.1, elapsed: 0, duration: 0.65, diveDirX: 0, heightFactor: 0.4, deflected: false };
+    this.gkState = { active: false, startX: 0, targetX: 0, finalPredX: 0, targetY: 1.0, delay: 0.2, elapsed: 0, duration: 0.65, diveDirX: 0, heightFactor: 0.4, deflected: false, maxDiveSpeed: 5.15 };
+    this.gkLateralVel = 0;
     this.tackleWindow = { progress: 0, triggered: false, attackerStartX: 0, attackerStartZ: -12 };
     this.tackleWonInPlay = false;
 
@@ -568,6 +569,11 @@ export class Pitch3DEngine {
     this.kickAnimTimer = 0;
     this.kickAnimActor = null;
     this.aiActionState = null;
+    this.previewPassTarget = null;
+    this.houseFocus = 'overview';
+    this.creatorPreviewTimer = 0;
+    this.creatorPreviewPose = 'idle';
+    this.creatorZoomFace = false;
     this.nextShotAirborne = null; // null | 'volley' | 'header' | 'chestTrap' | 'bicycle'
     this.reboundCount = 0;
     this.reboundInfo = { active: false, source: 'gk', gkRecoverTimer: 0, label: '', elapsed: 0 };
@@ -650,23 +656,84 @@ export class Pitch3DEngine {
     if (this.houseHemi && this.houseKey && this.houseRim) {
       if (this.houseNightMode) {
         this.houseHemi.color.set('#38bdf8');
+        this.houseHemi.groundColor.set('#0f172a');
         this.houseHemi.intensity = 0.45;
         this.houseKey.color.set('#fed7aa');
-        this.houseKey.intensity = 0.58;
+        this.houseKey.intensity = 0.52;
         this.houseRim.color.set('#a3e635');
         this.houseRim.intensity = 0.85;
       } else {
-        this.houseHemi.color.set('#f8fafc');
-        this.houseHemi.intensity = 1.25;
+        this.houseHemi.color.set('#e0f2fe');
+        this.houseHemi.groundColor.set('#4d7c0f');
+        this.houseHemi.intensity = 1.65;
         this.houseKey.color.set('#fffbeb');
-        this.houseKey.intensity = 1.85;
-        this.houseRim.color.set('#38bdf8');
-        this.houseRim.intensity = 0.65;
+        this.houseKey.intensity = 2.25;
+        this.houseRim.color.set('#7dd3fc');
+        this.houseRim.intensity = 0.9;
       }
     }
     if (this.mode === 'house') {
-      this.scene.background.set(this.houseNightMode ? '#050814' : '#0b1220');
-      this.scene.fog.color.set(this.houseNightMode ? '#050814' : '#0b1220');
+      const bg = this.houseNightMode ? '#050814' : '#1e5b8f';
+      this.scene.background.set(bg);
+      this.scene.fog.color.set(bg);
+      this.scene.fog.near = 60;
+      this.scene.fog.far = 160;
+    }
+  }
+
+  setHouseFocus(focus = 'overview') {
+    this.houseFocus = focus || 'overview';
+    if (this.houseFocus === 'avatar') this.houseYaw = 0.05;
+    else if (this.houseFocus === 'garage') this.houseYaw = -0.28;
+    else if (this.houseFocus === 'interior') this.houseYaw = -0.18;
+    else this.houseYaw = -0.35;
+    if (this.mode === 'house') this.updateHouseCameraFraming(false);
+  }
+
+  updateHouseCameraFraming(snap = false) {
+    if (this.mode !== 'house') {
+      this.camera.clearViewOffset?.();
+      this.camera.aspect = (window.innerWidth || 390) / Math.max(1, window.innerHeight || 780);
+      this.camera.updateProjectionMatrix();
+      return;
+    }
+    const fullW = window.innerWidth || 390;
+    const fullH = window.innerHeight || 844;
+    const vpEl = typeof document !== 'undefined' ? document.getElementById('house-3d-viewport') : null;
+    const rect = vpEl?.getBoundingClientRect?.();
+
+    let vpAspect = fullW / Math.max(1, fullH);
+    if (rect && rect.width > 40 && rect.height > 40) {
+      vpAspect = rect.width / rect.height;
+      this.camera.aspect = vpAspect;
+      this.camera.setViewOffset?.(rect.width, rect.height, -rect.left, -rect.top, fullW, fullH);
+    } else {
+      this.camera.clearViewOffset?.();
+      this.camera.aspect = vpAspect;
+      this.camera.updateProjectionMatrix();
+    }
+
+    if (this.houseFocus === 'avatar') {
+      this.camPosGoal.set(-2.15, 1.65, 4.35);
+      this.camLookGoal.set(-2.15, 1.1, 0.25);
+    } else if (this.houseFocus === 'garage') {
+      this.camPosGoal.set(3.4, 4.3, 10.2);
+      this.camLookGoal.set(3.2, 0.55, 0.2);
+    } else if (this.houseFocus === 'interior') {
+      this.camPosGoal.set(-1.5, 6.4, 10.6);
+      this.camLookGoal.set(-1.5, 0.65, -0.5);
+    } else {
+      const vHalfRad = THREE.MathUtils.degToRad((this.camera.fov || 44) * 0.5);
+      const hHalfRad = Math.atan(Math.tan(vHalfRad) * vpAspect);
+      const dist = clamp(Math.max(8.6 / Math.max(0.18, Math.tan(hHalfRad)), 7.6 / Math.max(0.18, Math.tan(vHalfRad))), 17.5, 36.0);
+      this.camPosGoal.set(0, dist * 0.54, dist * 0.84);
+      this.camLookGoal.set(0, 0.15, 0.25);
+    }
+
+    if (snap) {
+      this.camera.position.copy(this.camPosGoal);
+      this.camLookCurrent.copy(this.camLookGoal);
+      this.camera.lookAt(this.camLookCurrent);
     }
   }
 
@@ -679,12 +746,14 @@ export class Pitch3DEngine {
     const mergedOpts = {
       playerConfig: options.playerConfig || this.playerConfig,
       nightMode: typeof options.nightMode === 'boolean' ? options.nightMode : this.houseNightMode,
-      jerseys: options.jerseys || []
+      jerseys: options.jerseys || [],
+      hasRecentEvent: Boolean(options.hasRecentEvent)
     };
     this.setHouseNightMode(mergedOpts.nightMode);
     this.houseDiorama = buildLifestyleDiorama(lifestyle, trophyCount, mergedOpts);
     this.houseDiorama.rotation.y = this.houseYaw;
     this.houseRootGroup.add(this.houseDiorama);
+    if (this.mode === 'house') this.updateHouseCameraFraming(false);
   }
 
   buildStadiumAndVenues() {
@@ -1537,9 +1606,29 @@ export class Pitch3DEngine {
   }
 
   hideTrajectoryRibbon() {
+    this.previewPassTarget = null;
     if (this.trajectoryRibbon) this.trajectoryRibbon.visible = false;
     if (this.trajectoryShadowLine) this.trajectoryShadowLine.visible = false;
     if (this.goalStar) this.goalStar.visible = false;
+  }
+
+  triggerCreatorPreview(pose = null, zoomFace = null) {
+    if (pose) {
+      this.creatorPreviewPose = pose;
+      this.creatorPreviewTimer = 1.65;
+    }
+    if (typeof zoomFace === 'boolean') {
+      this.creatorZoomFace = zoomFace;
+    }
+    if (this.mode === 'creator') {
+      if (this.creatorZoomFace) {
+        this.camPosGoal.set(0, 1.52, 5.85);
+        this.camLookGoal.set(0, 0.12, -1.0);
+      } else {
+        this.camPosGoal.set(0, 1.35, 9.0);
+        this.camLookGoal.set(0, -1.42, -1.0);
+      }
+    }
   }
 
   setMode(newMode) {
@@ -1550,6 +1639,7 @@ export class Pitch3DEngine {
     this.queuedOneTouch = null;
     this.kickAnimActor = null;
     this.aiActionState = null;
+    this.previewPassTarget = null;
     this.replayState.active = false;
     this.clearGestureCanvas();
     this.hideTrajectoryRibbon();
@@ -1558,16 +1648,15 @@ export class Pitch3DEngine {
     if (newMode === 'house') {
       this.pitchRootGroup.visible = false;
       this.houseRootGroup.visible = true;
-      const bg = this.houseNightMode ? '#050814' : '#0b1220';
-      this.scene.background.set(bg);
-      this.scene.fog.color.set(bg);
-      this.camPosGoal.set(0, 18.5, 30.0);
-      this.camLookGoal.set(0, -5.8, 0);
-      this.camera.position.copy(this.camPosGoal);
-      this.camLookCurrent.copy(this.camLookGoal);
+      this.setHouseNightMode(this.houseNightMode);
+      this.updateHouseCameraFraming(true);
       return;
     }
 
+    // ALWAYS restore full viewport projection when leaving Casa 3D!
+    this.camera.clearViewOffset?.();
+    this.camera.aspect = (window.innerWidth || 390) / Math.max(1, window.innerHeight || 780);
+    this.camera.updateProjectionMatrix();
     this.pitchRootGroup.visible = true;
     this.houseRootGroup.visible = false;
     this.setVenue(this.venueId);
@@ -1588,6 +1677,9 @@ export class Pitch3DEngine {
       this.camLookGoal.set(0, 1.1, -16);
     } else if (newMode === 'creator') {
       this.clearDynamicActors();
+      this.creatorPreviewTimer = 0;
+      this.creatorPreviewPose = 'idle';
+      this.creatorZoomFace = false;
       if (this.hero) {
         this.hero.visible = true;
         this.hero.position.set(0, 0, -1.0);
@@ -1691,6 +1783,9 @@ export class Pitch3DEngine {
     } else {
       this.setVenue(this.venueId);
     }
+    this.camera.clearViewOffset?.();
+    this.camera.aspect = (window.innerWidth || 390) / Math.max(1, window.innerHeight || 780);
+    this.camera.updateProjectionMatrix();
     this.pitchRootGroup.visible = true;
     this.houseRootGroup.visible = false;
 
@@ -2076,32 +2171,84 @@ export class Pitch3DEngine {
     const hitGoal = this.raycastScreenPoint(metrics.last.x, metrics.last.y, this._goalPlane);
     const hitGround = this.raycastScreenPoint(metrics.last.x, metrics.last.y, this._groundPlane);
     const dy = metrics.last.y - metrics.first.y;
-
-    // 1. Check if swipe ends near a teammate (pass or cross!)
-    if (hitGround && hitGround.z > GOAL_Z + 1.4 && this.currentPlay?.type !== 'penalty') {
-      let bestMate = null;
-      let bestDist = this.currentPlay?.type === 'buildup' ? 4.4 : 3.2;
-      for (const actor of this.teamActors) {
-        if (actor === this.controlledActor) continue;
-        const d = Math.hypot(hitGround.x - actor.position.x, hitGround.z - actor.position.z);
-        if (d < bestDist) {
-          bestDist = d;
-          bestMate = actor;
-        }
-      }
-      if (bestMate) return { kind: 'pass', targetActor: bestMate, hitGround, hitGoal };
-    }
-
-    // 2. Shot toward goal!
     const isBuildupOnly = this.currentPlay?.type === 'buildup';
-    const isGoalAim =
+    const isPenalty = this.currentPlay?.type === 'penalty';
+
+    const aimInGoalMouth =
       !isBuildupOnly &&
       dy < -24 &&
       (
-        (hitGoal && hitGoal.y >= 0.0 && hitGoal.y <= GOAL_HEIGHT + 2.8 && Math.abs(hitGoal.x) <= GOAL_WIDTH * 1.25) ||
-        (hitGround && hitGround.z <= GOAL_Z + 1.8 && Math.abs(hitGround.x) <= GOAL_WIDTH * 1.25)
+        (hitGoal && hitGoal.y >= 0.0 && hitGoal.y <= GOAL_HEIGHT + 2.8 && Math.abs(hitGoal.x) <= GOAL_WIDTH * 1.18) ||
+        (hitGround && hitGround.z <= GOAL_Z + 1.5 && Math.abs(hitGround.x) <= GOAL_WIDTH * 1.18)
       );
-    if (isGoalAim || this.currentPlay?.type === 'penalty' || (this.currentPlay?.type === 'freekick' && dy < -28 && (!hitGround || hitGround.z < -11))) {
+
+    // 1. Swipe ends near teammate (world ground OR screen-space) OR points along swipe vector toward teammate
+    if (!isPenalty && this.teamActors.length > 1) {
+      const sdx = metrics.last.x - metrics.first.x;
+      const sdy = metrics.last.y - metrics.first.y;
+      const sLen = Math.hypot(sdx, sdy);
+      const sux = sLen > 1 ? sdx / sLen : 0;
+      const suy = sLen > 1 ? sdy / sLen : -1;
+
+      let bestMate = null;
+      let bestScore = Infinity;
+      let bestLead = null;
+
+      for (const actor of this.teamActors) {
+        if (actor === this.controlledActor) continue;
+        const leadX = actor.userData.runTargetX != null
+          ? actor.position.x + (actor.userData.runTargetX - actor.position.x) * 0.2
+          : actor.position.x;
+        const leadZ = actor.userData.runTargetZ != null
+          ? actor.position.z + (actor.userData.runTargetZ - actor.position.z) * 0.2
+          : actor.position.z;
+
+        // Ground-plane match
+        if (hitGround && hitGround.z > GOAL_Z + 1.0) {
+          const gd = Math.min(
+            Math.hypot(hitGround.x - actor.position.x, hitGround.z - actor.position.z),
+            Math.hypot(hitGround.x - leadX, hitGround.z - leadZ)
+          );
+          const gThresh = isBuildupOnly ? 4.8 : 4.0;
+          if (gd < gThresh && gd * 16 < bestScore) {
+            bestScore = gd * 16;
+            bestMate = actor;
+            bestLead = new THREE.Vector3(clamp(leadX, -15, 15), 0, clamp(leadZ, GOAL_Z + 2.0, 2.5));
+          }
+        }
+
+        // Screen-space endpoint & directional cone match
+        const sp = this.projectWorldToScreen(new THREE.Vector3(actor.position.x, 1.05, actor.position.z));
+        if (sp) {
+          const endPx = Math.hypot(metrics.last.x - sp.x, metrics.last.y - sp.y);
+          if (endPx <= 72 && endPx < bestScore) {
+            bestScore = endPx;
+            bestMate = actor;
+            bestLead = new THREE.Vector3(clamp(leadX, -15, 15), 0, clamp(leadZ, GOAL_Z + 2.0, 2.5));
+          } else if (sLen >= 24 && (!aimInGoalMouth || isBuildupOnly || this.currentPlay?.type === 'corner' || this.currentPlay?.type === 'playmaker')) {
+            const vx = sp.x - metrics.first.x;
+            const vy = sp.y - metrics.first.y;
+            const vLen = Math.hypot(vx, vy);
+            if (vLen >= 18) {
+              const dot = (vx * sux + vy * suy) / vLen;
+              const segDist = Math.abs(vx * (-suy) + vy * sux);
+              if (dot >= 0.88 && segDist <= 58 && segDist + 20 < bestScore) {
+                bestScore = segDist + 20;
+                bestMate = actor;
+                bestLead = new THREE.Vector3(clamp(leadX, -15, 15), 0, clamp(leadZ, GOAL_Z + 2.0, 2.5));
+              }
+            }
+          }
+        }
+      }
+
+      if (bestMate) {
+        return { kind: 'pass', targetActor: bestMate, hitGround: bestLead || hitGround, hitGoal };
+      }
+    }
+
+    // 2. Shot toward goal!
+    if (aimInGoalMouth || isPenalty || (this.currentPlay?.type === 'freekick' && dy < -28 && (!hitGround || hitGround.z < -11))) {
       return { kind: 'shot', targetActor: null, hitGround, hitGoal };
     }
 
@@ -2161,7 +2308,7 @@ export class Pitch3DEngine {
 
     const hitGoal = intent.hitGoal;
     const targetX = hitGoal ? clamp(hitGoal.x, -GOAL_WIDTH * 0.9, GOAL_WIDTH * 0.9) : 0;
-    const targetY = hitGoal ? clamp(hitGoal.y, 0.28, GOAL_HEIGHT + 2.0) : 1.35;
+    let targetY = hitGoal ? clamp(hitGoal.y, 0.24, GOAL_HEIGHT + 2.0) : 1.35;
     const gkOffLine = this.goalkeeper?.visible && this.goalkeeper.position.z > GOAL_Z + 1.5;
     const isChip = Boolean(
       (gkOffLine && metrics.power01 < 0.64 && targetY > 1.05) ||
@@ -2186,19 +2333,29 @@ export class Pitch3DEngine {
       };
     }
 
-    const forwardSpeed = (11.2 + metrics.power01 * 11.8) * finishStat * wetBoost;
-    const flightT = clamp(Math.abs(dz) / forwardSpeed, 0.32, 1.85);
+    // Realistic shot physics: ~55..106 km/h, curve trade-off, low-driven grass-skimmer, & power dispersion
+    const rawPowerSpeed = 15.2 + Math.pow(metrics.power01, 0.92) * 14.2;
+    const styleSpeedMult = isTrivela ? 0.94 : metrics.normCurveMag > 0.24 ? 0.90 : 1.0;
+    const forwardSpeed = rawPowerSpeed * styleSpeedMult * finishStat * wetBoost;
+
+    if (metrics.power01 > 0.88 && metrics.normCurveMag < 0.16) {
+      const dispAmp = (100 - attrs.finish) * 0.007 * (metrics.power01 - 0.85) * 6;
+      targetY = clamp(targetY + (Math.random() - 0.32) * dispAmp, 0.24, GOAL_HEIGHT + 1.6);
+    }
+
+    const flightT = clamp(Math.abs(dz) / forwardSpeed, 0.28, 1.75);
     const dragFactor = (AIR_DRAG * flightT) / Math.max(0.001, 1 - Math.exp(-AIR_DRAG * flightT));
-    const omegaY = metrics.signedBow * 19.5 * curveStat;
+    const omegaY = metrics.signedBow * 20.5 * curveStat;
     const approxAx = -omegaY * this.magnusCoeff * forwardSpeed;
     const vx = ((targetX - this.ballPos.x) / flightT) * dragFactor - 0.51 * approxAx * flightT;
     const vz = (dz / flightT) * dragFactor;
-    const topspinX = metrics.power01 > 0.55 ? (metrics.power01 - 0.45) * 6.5 : 0.6;
-    const vy = ((targetY - this.ballPos.y) * (1 + 0.35 * AIR_DRAG * flightT) + 0.5 * (GRAVITY + topspinX * 0.22) * flightT * flightT) / flightT;
+    const topspinX = metrics.power01 > 0.55 ? (metrics.power01 - 0.45) * 6.8 : 0.6;
+    let vy = ((targetY - this.ballPos.y) * (1 + 0.35 * AIR_DRAG * flightT) + 0.5 * (GRAVITY + topspinX * 0.22) * flightT * flightT) / flightT;
+    vy = targetY < 0.72 ? clamp(vy, 0.42, 3.8) : clamp(vy, 0.9, 11.4);
     return {
-      vel: new THREE.Vector3(vx, clamp(vy, 1.2, 12.2), vz),
+      vel: new THREE.Vector3(vx, vy, vz),
       omega: new THREE.Vector3(topspinX, omegaY, -omegaY * 0.25),
-      speedKmh: Math.round(Math.hypot(vx, vy * 0.65, vz) * 3.6 * 1.18),
+      speedKmh: Math.round(Math.hypot(vx, vy * 0.5, vz) * 3.6),
       curvePct: Math.round(metrics.normCurveMag * 100),
       target: new THREE.Vector3(targetX, targetY, GOAL_Z),
       style: isTrivela ? 'trivela' : 'shot'
@@ -2294,6 +2451,7 @@ export class Pitch3DEngine {
 
   updatePreviewRibbon(metrics) {
     const intent = this.resolveSwipeIntent(metrics);
+    this.previewPassTarget = intent.kind === 'pass' ? intent.targetActor : null;
     const traj = this.computeTrajectory(metrics, intent);
     const p = this.ballPos.clone();
     const v = traj.vel.clone();
@@ -2333,7 +2491,7 @@ export class Pitch3DEngine {
     this.passTargetActor = targetActor;
     if (passTargetVec) this.passTarget.copy(passTargetVec);
     this.ballVel.copy(vel);
-    if (isOneTouch && kind === 'shot') this.ballVel.multiplyScalar(1.11);
+    if (isOneTouch && kind === 'shot') this.ballVel.multiplyScalar(1.09);
     this.ballOmega.copy(omega);
     this.ballCurved = curvePct;
     this.playState = 'flight';
@@ -2356,7 +2514,7 @@ export class Pitch3DEngine {
     this.clearBallTrail();
     this.callbacks.onPlayStateChange?.('flight');
 
-    // Predict GK dive target using real physics rollout
+    // Realistic human goalkeeper reaction & dive physics
     if (this.goalkeeper?.visible && (kind === 'shot' || passTargetVec?.z < -12)) {
       const sp = this.ballPos.clone();
       const sv = this.ballVel.clone();
@@ -2378,17 +2536,41 @@ export class Pitch3DEngine {
       if (reaches || kind === 'shot') {
         const diff = this.currentPlay?.difficulty || 1.0;
         const isAssistedFinish = kicker !== this.hero && this.previousPasserActor === this.hero;
-        let spread = (this.currentPlay?.type === 'penalty' ? 2.2 : 1.25 / Math.max(0.85, diff * 0.95)) + (curvePct / 100) * 0.9;
+        // Straight-line initial read (fooled temporarily by heavy Magnus curve!)
+        const straightX = this.ballPos.x + (this.ballVel.x / Math.max(4, Math.abs(this.ballVel.z))) * Math.abs((GOAL_Z + 0.55) - this.ballPos.z);
+        const initialReadX = straightX * 0.58 + predX * 0.42;
+
+        let spread = (this.currentPlay?.type === 'penalty' ? 2.4 : 1.32 / Math.max(0.85, diff * 0.95)) + (curvePct / 100) * 0.95;
         if (isAssistedFinish) spread *= 1.45;
-        const tgtX = clamp(predX + (Math.random() - 0.5) * spread, -GOAL_WIDTH * 0.48, GOAL_WIDTH * 0.48);
+        const errOffset = (Math.random() - 0.5) * spread;
+        const tgtX = clamp(initialReadX + errOffset, -GOAL_WIDTH * 0.48, GOAL_WIDTH * 0.48);
+        const finalPredX = clamp(predX + errOffset * 0.55, -GOAL_WIDTH * 0.48, GOAL_WIDTH * 0.48);
+
+        const wrongFoot =
+          Math.sign(predX - this.goalkeeper.position.x) !== 0 &&
+          Math.sign(this.gkLateralVel) === -Math.sign(predX - this.goalkeeper.position.x) &&
+          Math.abs(this.gkLateralVel) > 0.4;
+        const baseDelay = clamp(0.22 - (diff - 1.0) * 0.05, 0.16, 0.29);
+        const delay =
+          baseDelay +
+          (this.currentPlay?.type === 'freekick' ? 0.055 : 0) +
+          (isAssistedFinish ? 0.085 : 0) +
+          (wrongFoot ? 0.065 : 0);
+
+        const maxDiveSpeed = 5.15 * clamp(diff, 0.86, 1.2);
+        const diveDist = Math.abs(tgtX - this.goalkeeper.position.x);
+        const duration = Math.max(diveDist / maxDiveSpeed, clamp((arrivalT - delay) * 0.94, 0.30, 0.86));
+
         this.gkState = {
           active: true,
           startX: this.goalkeeper.position.x,
           targetX: tgtX,
+          finalPredX,
           targetY: predY,
-          delay: Math.min(0.11, arrivalT * 0.16) + (isAssistedFinish ? 0.09 : 0),
+          delay,
           elapsed: 0,
-          duration: clamp(arrivalT * 0.84, 0.22, 0.85),
+          duration,
+          maxDiveSpeed,
           diveDirX: tgtX - this.goalkeeper.position.x,
           heightFactor: clamp((predY - 0.42) / 1.85, 0.05, 1.0),
           deflected: false
@@ -2702,14 +2884,23 @@ export class Pitch3DEngine {
 
     if (this.gkState.active && this.playClock > this.gkState.delay && this.goalkeeper) {
       this.gkState.elapsed += dt;
+      if (this.playClock > this.gkState.delay + 0.14 && typeof this.gkState.finalPredX === 'number') {
+        const adjMax = (this.gkState.maxDiveSpeed || 5.15) * 0.72 * dt;
+        const delta = this.gkState.finalPredX - this.gkState.targetX;
+        this.gkState.targetX += Math.sign(delta) * Math.min(Math.abs(delta), adjMax);
+      }
+      const prevGkX = this.goalkeeper.position.x;
       const p = clamp(this.gkState.elapsed / this.gkState.duration, 0, 1);
       this.goalkeeper.position.x = this.gkState.startX + (this.gkState.targetX - this.gkState.startX) * (1 - Math.pow(1 - p, 2.1));
+      this.gkLateralVel = dt > 0.0001 ? (this.goalkeeper.position.x - prevGkX) / dt : 0;
       animateGoalkeeperDive(this.goalkeeper, this.gkState.diveDirX, p, this.gkState.heightFactor);
     } else if (this.goalkeeper?.visible && this.activeKickKind === 'pass') {
       // Goalkeeper shuffles laterally tracking the pass (real contrapé physics!)
+      const prevGkX = this.goalkeeper.position.x;
       const desiredX = clamp(this.ballPos.x * 0.34, -1.75, 1.75);
       const dx = desiredX - this.goalkeeper.position.x;
       this.goalkeeper.position.x += Math.sign(dx) * Math.min(Math.abs(dx), 3.0 * dt);
+      this.gkLateralVel = dt > 0.0001 ? (this.goalkeeper.position.x - prevGkX) / dt : 0;
       animatePlayerPose(this.goalkeeper, 'readyGk', this.time, dx);
     }
 
@@ -3343,8 +3534,12 @@ export class Pitch3DEngine {
       this.camPosGoal.set(this.ballPos.x * 0.42, Math.max(3.8, this.ballPos.y + 2.6), this.ballPos.z + 8.6);
       this.camLookGoal.set(this.ballPos.x * 0.52, Math.max(0.6, this.ballPos.y * 0.55), GOAL_Z);
     } else if (this.mode === 'play' && this.playState === 'resolved' && this.goalTriggered && actor) {
-      this.camPosGoal.set(actor.position.x + Math.sin(this.time * 0.9) * 2.6, 2.5, actor.position.z + 5.2);
-      this.camLookGoal.set(actor.position.x, 1.25, actor.position.z);
+      const mate = this.lastKickerActor && this.lastKickerActor !== actor ? this.lastKickerActor : null;
+      const fx = mate ? (actor.position.x + mate.position.x) * 0.5 : actor.position.x;
+      const fz = mate ? (actor.position.z + mate.position.z) * 0.5 : actor.position.z;
+      const dist = mate ? Math.max(5.8, actor.position.distanceTo(mate.position) + 3.4) : 5.2;
+      this.camPosGoal.set(fx + Math.sin(this.time * 0.9) * 2.6, 2.55, fz + dist);
+      this.camLookGoal.set(fx, 1.25, fz);
     }
     const rate = Math.min(1, dt * 4.8);
     this.camera.position.lerp(this.camPosGoal, rate);
@@ -3421,7 +3616,12 @@ export class Pitch3DEngine {
     if (actor) {
       if (this.mode === 'creator') {
         actor.rotation.y += (this.creatorYaw - actor.rotation.y) * Math.min(1, rawDt * 12);
-        animatePlayerPose(actor, 'idle', this.time);
+        if (this.creatorPreviewTimer > 0) {
+          this.creatorPreviewTimer -= rawDt;
+          animatePlayerPose(actor, this.creatorPreviewPose || 'celebrate', this.time, 0.65);
+        } else {
+          animatePlayerPose(actor, 'idle', this.time);
+        }
       } else if (this.mode === 'play' && this.playState === 'resolved' && this.goalTriggered) {
         animatePlayerPose(actor, 'celebrate', this.time);
         if (this.lastKickerActor && this.lastKickerActor !== actor) {
@@ -3602,25 +3802,30 @@ export class Pitch3DEngine {
         if (!sp) continue;
         const shortName = actor.userData.partnerName ? ` ${String(actor.userData.partnerName).slice(0, 7).toUpperCase()}` : '';
         const icon = isZone ? (actor.position.z <= -9.2 ? '🎯' : '⇄') : '⚽';
-        const txt = actor.userData.isHero ? `★ VOCÊ #${actor.userData.label}` : `${icon} #${actor.userData.label}${shortName}`;
+        const isLocked = actor === this.previewPassTarget;
+        const txt = actor.userData.isHero
+          ? `★ VOCÊ #${actor.userData.label}`
+          : isLocked
+            ? `PASSE → #${actor.userData.label}${shortName}`
+            : `${icon} #${actor.userData.label}${shortName}`;
         const tw = ctx.measureText(txt).width + 14;
         const bx = clamp(sp.x, tw * 0.5 + 8, screenW - tw * 0.5 - 8);
         const inZone = isZone && actor.position.z <= -9.2;
-        ctx.fillStyle = actor.userData.isHero ? 'rgba(250, 204, 21, 0.95)' : inZone ? 'rgba(20, 83, 45, 0.92)' : 'rgba(11, 18, 32, 0.9)';
-        ctx.strokeStyle = actor.userData.isHero ? '#0f172a' : inZone ? '#a3e635' : isZone ? '#38bdf8' : '#a3e635';
-        ctx.lineWidth = 1.6;
+        ctx.fillStyle = actor.userData.isHero || isLocked ? 'rgba(250, 204, 21, 0.96)' : inZone ? 'rgba(20, 83, 45, 0.92)' : 'rgba(11, 18, 32, 0.9)';
+        ctx.strokeStyle = actor.userData.isHero ? '#0f172a' : isLocked ? '#a3e635' : inZone ? '#a3e635' : isZone ? '#38bdf8' : '#a3e635';
+        ctx.lineWidth = isLocked ? 2.4 : 1.6;
         ctx.beginPath();
         ctx.roundRect(bx - tw * 0.5, sp.y - 11.5, tw, 23, 11.5);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = actor.userData.isHero ? '#0f172a' : '#f8fafc';
+        ctx.fillStyle = actor.userData.isHero || isLocked ? '#0f172a' : '#f8fafc';
         ctx.fillText(txt, bx, sp.y + 0.5);
       }
 
       if (this.playState === 'aiming' && isZone) {
         const zp = this.projectWorldToScreen(new THREE.Vector3(0, 0.4, -13.0));
         if (zp) {
-          const zTxt = `ZONA ALVO · PASSE 🎯 OU TABELA ⇄`;
+          const zTxt = `ZONA ALVO · DESLIZE 🎯 OU TABELA ⇄`;
           const zw = ctx.measureText(zTxt).width + 18;
           const zx = clamp(zp.x, zw * 0.5 + 8, screenW - zw * 0.5 - 8);
           ctx.fillStyle = 'rgba(11, 18, 32, 0.88)';
@@ -3742,7 +3947,6 @@ export class Pitch3DEngine {
       }
       if (!this.isDrawing) return;
       this.isDrawing = false;
-      const holdMs = performance.now() - (this.pointerDownTime || performance.now());
       const pts = [...this.swipePoints];
       this.swipePoints = [];
       this.lastLiveMetrics = null;
@@ -3757,28 +3961,28 @@ export class Pitch3DEngine {
 
       const metrics = pts.length >= 2 ? this.computeSwipeMetrics(pts) : { arcLength: 0, last: { x: e.clientX, y: e.clientY } };
 
-      // One-touch queuing strictly when a return wall-pass is heading to YOU (this.hero)!
+      // One-touch queuing strictly via SWIPE >= 24px (no short tap pass!)
       if (this.playState === 'flight' && this.activeKickKind === 'pass' && this.passTargetActor === this.hero) {
-        if (metrics.arcLength < 22) {
-          const tapped = this.findTappedTeammate(e.clientX, e.clientY);
-          if (tapped && tapped !== this.hero) {
-            this.queuedOneTouch = { kind: 'pass', targetActor: tapped, forceLoft: holdMs >= 250 };
-            this.callbacks.onPlayEvent?.({ type: 'oneTouchQueued', text: 'DE PRIMEIRA ENGATILHADO!' });
+        if (metrics.arcLength >= 24) {
+          const intent = this.resolveSwipeIntent(metrics);
+          if (intent.kind === 'pass' && intent.targetActor && intent.targetActor !== this.hero) {
+            this.queuedOneTouch = { kind: 'pass', targetActor: intent.targetActor, metrics };
+          } else {
+            this.queuedOneTouch = { kind: 'shot', metrics };
           }
-        } else {
-          this.queuedOneTouch = { kind: 'shot', metrics };
           this.callbacks.onPlayEvent?.({ type: 'oneTouchQueued', text: 'DE PRIMEIRA ENGATILHADO!' });
+        } else if (this.findTappedTeammate(e.clientX, e.clientY)) {
+          this.callbacks.onPlayEvent?.({ type: 'swipeHint', text: 'Deslize o dedo até o colega para passar!' });
         }
         return;
       }
 
       if (this.playState !== 'aiming') return;
 
-      // DIRECT TAP/CLICK ON TEAMMATE -> Pass right to that player! (Hold >=250ms = Lofted pass)
-      if (metrics.arcLength < 22) {
-        const tapped = this.findTappedTeammate(e.clientX, e.clientY);
-        if (tapped) {
-          this.launchSmartPassToActor(tapped, holdMs >= 250);
+      // NO click-to-pass! Short taps show a helpful hint without wasting the play.
+      if (metrics.arcLength < 24) {
+        if (this.findTappedTeammate(e.clientX, e.clientY)) {
+          this.callbacks.onPlayEvent?.({ type: 'swipeHint', text: 'Deslize o dedo até o colega para passar!' });
         }
         return;
       }
@@ -3804,6 +4008,9 @@ export class Pitch3DEngine {
     this.renderer.setSize(w, h, false);
     this.gestureCanvas.width = Math.floor(w * dpr);
     this.gestureCanvas.height = Math.floor(h * dpr);
+    if (this.mode === 'house') {
+      this.updateHouseCameraFraming(true);
+    }
   }
 
   dispose() {

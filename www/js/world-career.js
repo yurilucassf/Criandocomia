@@ -190,15 +190,30 @@ export function recordPartnerChemistry(career, assists = 0, teamGoals = 0) {
 
 export function ensureSeasonLeaders(season) {
   if (!season || !Array.isArray(season.standings)) return [];
-  if (Array.isArray(season.leaders) && season.leaders.length >= 6) return season.leaders;
+  const others = season.standings.filter((c) => c.id !== season.playerClubId);
+  const poolClubs = others.length ? others : season.standings;
+
+  if (Array.isArray(season.leaders) && season.leaders.length >= 6) {
+    const uniqueCodes = new Set(season.leaders.map((l) => l.clubCode));
+    if (uniqueCodes.size <= 1 && poolClubs.length > 1) {
+      season.leaders.forEach((l, i) => {
+        const club = poolClubs[i % poolClubs.length];
+        if (club) {
+          l.clubCode = club.code || 'RIV';
+          l.clubName = club.name || 'Rival';
+          l.strength = club.strength || l.strength || 72;
+        }
+      });
+    }
+    return season.leaders;
+  }
 
   const divId = season.divisionId || 'sub20';
   const namePool = RIVAL_STAR_NAMES[divId] || RIVAL_STAR_NAMES.sub20;
-  const others = season.standings.filter((c) => c.id !== season.playerClubId);
   const leaders = [];
 
   for (let i = 0; i < 8; i += 1) {
-    const club = others[i % Math.max(1, others.length)] || season.standings[0];
+    const club = poolClubs[i % Math.max(1, poolClubs.length)] || season.standings[0];
     leaders.push({
       id: `star-${divId}-${i}`,
       name: namePool[i % namePool.length],
@@ -243,9 +258,18 @@ export function getLeagueLeaderboards(career) {
     isPlayer: true
   };
   const all = [...leaders, me];
+  const pickTop6WithPlayer = (sorted) => {
+    const ranked = sorted.map((p, idx) => ({ ...p, rank: idx + 1 }));
+    const top6 = ranked.slice(0, 6);
+    if (!top6.some((p) => p.isPlayer)) {
+      const meRow = ranked.find((p) => p.isPlayer);
+      if (meRow) top6[top6.length - 1] = meRow;
+    }
+    return top6;
+  };
   return {
-    scorers: [...all].sort((a, b) => b.goals - a.goals || b.assists - a.assists).slice(0, 6),
-    assisters: [...all].sort((a, b) => b.assists - a.assists || b.goals - a.goals).slice(0, 6)
+    scorers: pickTop6WithPlayer([...all].sort((a, b) => b.goals - a.goals || b.assists - a.assists || (a.isPlayer ? -1 : 1))),
+    assisters: pickTop6WithPlayer([...all].sort((a, b) => b.assists - a.assists || b.goals - a.goals || (a.isPlayer ? -1 : 1)))
   };
 }
 
@@ -410,6 +434,44 @@ export function getFollowerImageMult(career) {
   if (f >= 40000) return 1.08;
   if (f >= 10000) return 1.04;
   return 1.0;
+}
+
+export function getImageMultiplierBreakdown(career, idolMult = 1.0, houseMult = 1.0) {
+  const followerMult = getFollowerImageMult(career);
+  const agentMult = getAgentById(career?.agentId)?.sponsorBoost || 1.0;
+  const totalMult = Number((idolMult * houseMult * followerMult * agentMult).toFixed(2));
+  return { idolMult, houseMult, followerMult, agentMult, totalMult };
+}
+
+export function toggleLikeSocialPost(career, postId) {
+  ensureWorldCareerFields(career);
+  const post = (career.socialFeed || []).find((p) => p.id === postId);
+  if (!post) return { ok: false };
+  post.liked = !post.liked;
+  post.likes = Math.max(0, (post.likes || 0) + (post.liked ? 1 : -1));
+  if (post.liked) career.reputation.followers = (career.reputation.followers || 0) + 12;
+  return { ok: true, liked: post.liked, likes: post.likes };
+}
+
+export function replyToSocialPost(career, postId, stance = 'humble') {
+  ensureWorldCareerFields(career);
+  const post = (career.socialFeed || []).find((p) => p.id === postId);
+  if (!post || post.reply) return { ok: false, message: 'Você já respondeu este post.' };
+  const isHumble = stance === 'humble';
+  post.reply = isHumble
+    ? '🙏 “Obrigado pelo carinho! Vamos seguir trabalhando duro pelo time.”'
+    : '😎 “O trabalho tá em dia — vem muito mais bola na rede!”';
+  post.replyTone = stance;
+  if (isHumble) {
+    career.reputation.humility = Math.min(100, (career.reputation.humility || 55) + 4);
+    career.coachTrust = Math.min(100, (career.coachTrust || 50) + 1);
+    career.reputation.followers = (career.reputation.followers || 0) + 180;
+    return { ok: true, message: 'Resposta humilde postada (+4 Humildade, +180 seg.).' };
+  }
+  career.reputation.stardom = Math.min(100, (career.reputation.stardom || 45) + 5);
+  career.fanSupport = Math.min(100, (career.fanSupport || 30) + 1);
+  career.reputation.followers = (career.reputation.followers || 0) + 420;
+  return { ok: true, message: 'Resposta de estrela viralizou (+5 Estrelato, +420 seg.).' };
 }
 
 const PRESS_DILEMMAS = [

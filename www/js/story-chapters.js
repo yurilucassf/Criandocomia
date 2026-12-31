@@ -198,23 +198,118 @@ export const CAREER_EPISODES = [
       { label: '“Obrigado por nunca esquecer quem começou na rua!”', effect: { familyJoy: 15, squadMorale: 8 }, feedback: 'Coração gigante! (+15 Família, +8 Moral).' },
       { label: '“Agora o foco é a taça e a Bola de Ouro na galeria!”', effect: { wallet: 3000, coachTrust: 5 }, feedback: 'Espírito de campeão! (+R$ 3.000, +5 Técnico).' }
     ]
+  },
+  {
+    id: 'ep_biel_reunion',
+    chapterTag: 'Reencontro · Raízes da Rua',
+    speakerAvatar: 'BI',
+    speakerName: 'Biel',
+    speakerRole: 'Novo Companheiro de Elenco',
+    text: '“Olha pra nós dois agora, irmão! Da calçada de chinelo pro mesmo vestiário profissional. Lembra da nossa tabela?”',
+    choices: [
+      { label: '“Aqui é a dupla da Vila — vamos encher a rede de gols!”', effect: { squadMorale: 10, fanSupport: 8 }, feedback: 'Dupla reativada! (+10 Moral, +8 Torcida).' },
+      { label: '“Vou te procurar sempre dentro da área, parceiro.”', effect: { coachTrust: 5, familyJoy: 10 }, feedback: 'Conexão especial em campo (+5 Técnico, +10 Família).' }
+    ]
+  },
+  {
+    id: 'ep_first_trophy',
+    chapterTag: 'Conquista · Primeiro Título',
+    speakerAvatar: 'DH',
+    speakerName: 'Dona Helena',
+    speakerRole: 'Abraço no Gramado',
+    text: '“Eu guardei cada recorte seu desde o terrão. Segurar essa taça com você aqui é o dia mais feliz das nossas vidas!”',
+    choices: [
+      { label: '“Essa medalha é sua, mãe. Obrigado por nunca desistir!”', effect: { familyJoy: 18, fanSupport: 10 }, feedback: 'Momento eterno! (+18 Família, +10 Torcida).' },
+      { label: '“É só o começo — quero encher a galeria da nossa casa!”', effect: { callUpScore: 10, coachTrust: 6 }, feedback: 'Mentalidade vencedora! (+10 Seleção, +6 Técnico).' }
+    ]
+  },
+  {
+    id: 'ep_tough_loss',
+    chapterTag: 'Superação · Pós-Derrota',
+    speakerAvatar: 'PM',
+    speakerName: 'Prof. Marcos',
+    speakerRole: 'Conversa no Vestiário',
+    text: '“Futebol cobra caro quando a gente pisca. A derrota dói, mas é ela que separa promessa de ídolo. Como você reage?”',
+    choices: [
+      { label: '“Cabeça erguida! Amanhã sou o primeiro no treino.”', effect: { coachTrust: 7, energy: 10 }, feedback: 'Liderança no vestiário! (+7 Técnico, +10 Energia).' },
+      { label: '“Vou assumir a culpa e responder à torcida no próximo jogo.”', effect: { fanSupport: 9, squadMorale: 5 }, feedback: 'Personalidade forte! (+9 Torcida, +5 Moral).' }
+    ]
+  },
+  {
+    id: 'ep_transfer_farewell',
+    chapterTag: 'Novo Capítulo · Despedida',
+    speakerAvatar: 'TO',
+    speakerName: 'Torcida do Clube',
+    speakerRole: 'Carta de Despedida',
+    text: '“O aeroporto lotou para agradecer sua passagem. Uma nova camisa te espera agora — que recado você deixa na saída?”',
+    choices: [
+      { label: '“Obrigado por tudo! Essa torcida sempre estará no coração.”', effect: { fanSupport: 12, familyJoy: 8 }, feedback: 'Portas abertas para sempre! (+12 Torcida, +8 Família).' },
+      { label: '“Vou levar o nome desse clube para o topo do mundo!”', effect: { callUpScore: 8, wallet: 1200 }, feedback: 'Bônus de imagem na despedida! (+8 Seleção, +R$ 1.200).' }
+    ]
   }
 ];
+
+export const STAGE_NARRATION_FILLERS = {
+  street: [
+    'Os vizinhos acompanham da calçada gritando cada drible.',
+    'Dona Helena espreita da janela torcendo pelo seu lance.',
+    'Um carro para na esquina esperando a bola passar.',
+    'Biel pede a bola batendo palma no asfalto quente.',
+    'O cachorro da vila quase entra no campinho!'
+  ],
+  terrao: [
+    'A poeira vermelha sobe com cada arrancada no barro.',
+    'Seu Valdir anota algo rápido na prancheta no alambrado.',
+    'Tio Zeca grita da beira do campo pedindo tabela rápida.',
+    'A torcida do bairro batuca no alambrado apoiando o time.',
+    'Bola viva e muita raça no Terrão São Jorge!'
+  ],
+  sub20: [
+    'Os olheiros do profissional acompanham da tribuna do CT.',
+    'Prof. Marcos pede compactação e troca de passes rápida.',
+    'A base acelera o ritmo sob os aplausos no centro de treino.',
+    'Boa movimentação dos jovens abrindo espaço entrelinhas.',
+    'A bola corre limpa no gramado do CT Sub-20.'
+  ],
+  pro: [
+    'A arquibancada pulsa com cantos e bandeirões tremulando!',
+    'Prof. Marcos gesticula da área técnica ajustando o ataque.',
+    'Flashes da imprensa disparam a cada chegada perigosa.',
+    'O estádio inteiro prende a respiração no meio-campo.',
+    'Ritmo altíssimo sob os refletores do profissional!',
+    'A torcida empurra o time cantando sem parar.'
+  ],
+  selecao: [
+    'O mar verde-amarelo canta o hino nas arquibancadas!',
+    'O país inteiro acompanha cada toque da Amarelinha.',
+    'Clima de decisão na Copa das Nações — nervos à flor da pele.',
+    'A comissão técnica pede frieza e toque rápido no campo rival.',
+    'A bola corre veloz sob a pressão da camisa pentacampeã!'
+  ]
+};
+
+export function getStageNarrationFillers(matchKind, divisionId = 'sub20') {
+  if (matchKind === 'street') return STAGE_NARRATION_FILLERS.street;
+  if (matchKind === 'terrao') return STAGE_NARRATION_FILLERS.terrao;
+  if (matchKind === 'selecao') return STAGE_NARRATION_FILLERS.selecao;
+  if (divisionId === 'sub20') return STAGE_NARRATION_FILLERS.sub20;
+  return STAGE_NARRATION_FILLERS.pro;
+}
 
 export function buildStreetMatch(player) {
   const isDef = player?.position === 'ZAG' || player?.position === 'LAT' || player?.position === 'VOL';
   const plays = isDef
     ? [
-        { minute: 12, type: 'buildup', label: 'Saída na Calçada', intro: 'Troque 2 passes até a zona verde para sair da pressão!', startAt: 'hero', difficulty: 0.78 },
+        { minute: 12, type: 'buildup', label: 'Saída na Calçada', intro: 'Deslize para um amigo na zona verde ou tabele!', difficulty: 0.78 },
         { minute: 26, type: 'tackle', label: 'Marcação no Asfalto', intro: 'O rival da rua vizinha tentou invadir!', difficulty: 0.78 },
-        { minute: 41, type: 'playmaker', label: 'Passe pro Biel', intro: 'Clique ou deslize até o Biel para armar o gol!', startAt: 'hero', difficulty: 0.78 },
-        { minute: 56, type: 'attack', label: 'Golzinho Decisivo', intro: 'Combine com o time e marque o gol da vitória!', startAt: 'mate', difficulty: 0.76 }
+        { minute: 41, type: 'playmaker', label: 'Passe pro Biel', intro: 'Deslize até o Biel para ele finalizar no gol!', difficulty: 0.78 },
+        { minute: 56, type: 'attack', label: 'Golzinho Decisivo', intro: 'Deslize pro colega marcar ou bata pro gol!', difficulty: 0.76 }
       ]
     : [
-        { minute: 11, type: 'buildup', label: 'Tabela na Calçada', intro: 'Toque em um amigo para completar 2 passes até a zona marcada!', startAt: 'hero', difficulty: 0.76 },
-        { minute: 25, type: 'playmaker', label: 'Passe pro Biel', intro: 'Dê o passe pro Biel e depois finalize para a assistência!', startAt: 'hero', difficulty: 0.76 },
-        { minute: 42, type: 'attack', label: 'Recebe no Facão', intro: 'Seu parceiro começa com a bola — passe pra você e guarde!', startAt: 'mate', difficulty: 0.78 },
-        { minute: 58, type: 'attack', label: 'Golzinho da Rua', intro: 'Última bola antes de anoitecer! Faça o gol da vitória!', startAt: 'hero', difficulty: 0.76 }
+        { minute: 11, type: 'buildup', label: 'Tabela na Calçada', intro: 'Deslize até um amigo na zona verde ou arme tabela!', difficulty: 0.76 },
+        { minute: 25, type: 'playmaker', label: 'Passe pro Biel', intro: 'Deslize até o Biel para ele bater pro gol!', difficulty: 0.76 },
+        { minute: 42, type: 'attack', label: 'Chance na Rua', intro: 'Sirva seu amigo com um deslize ou chute no canto!', difficulty: 0.78 },
+        { minute: 58, type: 'attack', label: 'Golzinho da Rua', intro: 'Última bola antes de anoitecer! Faça o gol da vitória!', difficulty: 0.76 }
       ];
   return {
     venue: 'street',
@@ -231,18 +326,18 @@ export function buildTerraoMatch(player) {
   const isDef = player?.position === 'ZAG' || player?.position === 'LAT' || player?.position === 'VOL';
   const plays = isDef
     ? [
-        { minute: 14, type: 'buildup', label: 'Saída na Poeira', intro: 'Seu Valdir observa! Quebre a pressão com 2 passes.', startAt: 'hero', difficulty: 0.88 },
+        { minute: 14, type: 'buildup', label: 'Saída na Poeira', intro: 'Seu Valdir observa! Deslize até a zona verde.', difficulty: 0.88 },
         { minute: 29, type: 'tackle', label: 'Bote no Terrão', intro: 'Atacante rival avançando no barro — desarme limpo!', difficulty: 0.86 },
-        { minute: 44, type: 'playmaker', label: 'Lançamento da Várzea', intro: 'Ache o companheiro livre na área para o gol!', startAt: 'hero', difficulty: 0.86 },
+        { minute: 44, type: 'playmaker', label: 'Lançamento da Várzea', intro: 'Deslize até o colega livre para o gol!', difficulty: 0.86 },
         { minute: 62, type: 'tackle', label: 'Último Homem', intro: 'Se passar, é gol! Acerte o tempo exato.', difficulty: 0.88 },
-        { minute: 81, type: 'attack', label: 'Sobra na Final', intro: 'Trabalhe a jogada até o fundo da rede!', startAt: 'mate', difficulty: 0.86 }
+        { minute: 81, type: 'attack', label: 'Sobra na Final', intro: 'Deslize pro gol ou sirva seu companheiro!', difficulty: 0.86 }
       ]
     : [
-        { minute: 12, type: 'buildup', label: 'Saída na Poeira', intro: 'Seu Valdir anota! Complete 2 passes até a zona verde.', startAt: 'hero', difficulty: 0.85 },
-        { minute: 28, type: 'playmaker', label: 'Assistência da Várzea', intro: 'Enfia a bola para o #9 marcar!', startAt: 'hero', difficulty: 0.86 },
+        { minute: 12, type: 'buildup', label: 'Saída na Poeira', intro: 'Seu Valdir anota! Deslize para quebrar a linha.', difficulty: 0.85 },
+        { minute: 28, type: 'playmaker', label: 'Assistência da Várzea', intro: 'Deslize para o #9 sair na cara do gol!', difficulty: 0.86 },
         { minute: 45, type: 'freekick', label: 'Falta no Terrão', intro: 'Capricha na curva por fora da barreira!', difficulty: 0.88 },
-        { minute: 64, type: 'attack', label: 'Ataque Combinado', intro: 'A jogada começa com o #8 — combine até sair o gol!', startAt: 'mate', difficulty: 0.88 },
-        { minute: 83, type: 'attack', label: 'Bola do Título da Vila', intro: 'Mostre para o olheiro que você merece a Base!', startAt: 'hero', difficulty: 0.88 }
+        { minute: 64, type: 'attack', label: 'Ataque Combinado', intro: 'Deslize até o parceiro ou finalize colocado!', difficulty: 0.88 },
+        { minute: 83, type: 'attack', label: 'Bola do Título da Vila', intro: 'Mostre para o olheiro que você merece a Base!', difficulty: 0.88 }
       ];
   return {
     venue: 'terrao',
@@ -261,7 +356,9 @@ export function ensureStoryFields(career, seedStory = null) {
     career.story = {
       chapterNum: 3,
       completedEpisodes: [],
-      pendingEpisodeId: 'ep_base_arrival',
+      pendingEpisodeId: null,
+      pendingToughLoss: false,
+      pendingTransferClub: null,
       traits: { family: 0, focus: 0, flair: 0 },
       journal: [
         'Você começou jogando no asfalto da Vila Esperança.',
@@ -274,7 +371,7 @@ export function ensureStoryFields(career, seedStory = null) {
       career.story.traits = { ...career.story.traits, ...seedStory.traits };
     }
     if (Array.isArray(seedStory.journal) && seedStory.journal.length) {
-      career.story.journal = [...new Set([...seedStory.journal, ...career.story.journal])].slice(0, 12);
+      career.story.journal = [...new Set([...seedStory.journal, ...career.story.journal])].slice(0, 14);
     }
   }
   if (!Array.isArray(career.story.completedEpisodes)) career.story.completedEpisodes = [];
@@ -312,14 +409,28 @@ export function checkAndUnlockStoryEpisodes(career) {
   const s = career.story;
   updateChapterNumber(career);
 
-  if (s.pendingEpisodeId) return s.pendingEpisodeId;
-
   const done = (id) => s.completedEpisodes.includes(id);
   const divId = career.season?.divisionId || 'sub20';
   const lsLevel = getLifestyleBonuses(career).level;
 
-  if (!done('ep_base_arrival')) {
+  // Never trigger Sub-20 dorm call once player is already in pro or Europe!
+  if (divId !== 'sub20' && !done('ep_base_arrival')) {
+    s.completedEpisodes.push('ep_base_arrival');
+    if (s.pendingEpisodeId === 'ep_base_arrival') s.pendingEpisodeId = null;
+  }
+
+  if (s.pendingEpisodeId) return s.pendingEpisodeId;
+
+  if (!done('ep_base_arrival') && divId === 'sub20') {
     s.pendingEpisodeId = 'ep_base_arrival';
+  } else if (!done('ep_transfer_farewell') && s.pendingTransferClub) {
+    s.pendingEpisodeId = 'ep_transfer_farewell';
+  } else if (!done('ep_tough_loss') && s.pendingToughLoss) {
+    s.pendingEpisodeId = 'ep_tough_loss';
+  } else if (!done('ep_first_trophy') && (career.trophies?.length || 0) >= 1) {
+    s.pendingEpisodeId = 'ep_first_trophy';
+  } else if (!done('ep_biel_reunion') && (career.squadPartners || []).some((p) => p.id === 'p7-biel')) {
+    s.pendingEpisodeId = 'ep_biel_reunion';
   } else if (!done('ep_first_paycheck') && (career.wallet || 0) >= 3500) {
     s.pendingEpisodeId = 'ep_first_paycheck';
   } else if (!done('ep_pro_debut') && (divId === 'serieC' || divId === 'serieB' || divId === 'serieA')) {
@@ -360,12 +471,15 @@ export function applyStoryEpisodeChoice(career, episodeId, choiceIndex) {
     career.nationalTeam.callUpScore = Math.min(100, (career.nationalTeam.callUpScore || 18) + eff.callUpScore);
   }
 
+  if (ep.id === 'ep_tough_loss') career.story.pendingToughLoss = false;
+  if (ep.id === 'ep_transfer_farewell') career.story.pendingTransferClub = null;
+
   if (!career.story.completedEpisodes.includes(ep.id)) {
     career.story.completedEpisodes.push(ep.id);
   }
   career.story.pendingEpisodeId = null;
   career.story.journal.unshift(`${ep.chapterTag}: ${choice.feedback}`);
-  career.story.journal = career.story.journal.slice(0, 12);
+  career.story.journal = career.story.journal.slice(0, 14);
 
   return { ok: true, message: choice.feedback };
 }

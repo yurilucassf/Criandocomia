@@ -13,6 +13,9 @@ import {
   ensureEtapa3Fields,
   calculateMatchPayout,
   generateMarketOffers,
+  getTransferWindowStatus,
+  generateSingleIncomingOffer,
+  rejectMarketOffer,
   acceptMarketOffer,
   updateSelecaoAndAwards,
   formatMoneyBRL
@@ -148,6 +151,38 @@ export function calcOvr(attrs, positionCode, equippedBootId = null) {
 export function getEffectiveCareerOvr(career) {
   if (!career) return 55;
   return calcOvr(career.attrs, career.player?.position, career.equippedBootId);
+}
+
+export function willNextPointBoostOvr(career, attrKey) {
+  if (!career?.attrs || typeof career.attrs[attrKey] !== 'number') return false;
+  const cur = getEffectiveCareerOvr(career);
+  const nextAttrs = { ...career.attrs, [attrKey]: Math.min(99, career.attrs[attrKey] + 1) };
+  return calcOvr(nextAttrs, career.player?.position, career.equippedBootId) > cur;
+}
+
+function maybeArriveTransferOffer(career, trigger = 'day') {
+  const win = getTransferWindowStatus(career);
+  if (!win.isOpen) return null;
+  if ((career.marketOffers?.length || 0) >= 3) return null;
+  const listed = career.transferStatus?.listedKind;
+  const ovr = getEffectiveCareerOvr(career);
+  const autoPostSeason = trigger === 'match' && career.season?.phase === 'complete' && ovr >= 68;
+  if (!listed && !autoPostSeason) return null;
+  const chance = trigger === 'match' ? 0.9 : 0.58;
+  if (Math.random() > chance) return null;
+  const kind = listed === 'loan' ? 'loan' : 'transfer';
+  const agent = getAgentById(career.agentId);
+  const { arrived } = generateSingleIncomingOffer(career, ovr, kind, DIVISIONS, agent);
+  if (arrived) {
+    pushSocialPost(career, {
+      handle: '@FabrizioGinga',
+      badge: arrived.kind === 'loan' ? 'EMPRÉSTIMO' : 'PROPOSTA',
+      text: `🚨 ${arrived.clubName} (${arrived.divisionShort}) enviou proposta oficial por ${career.player?.name || 'craque'}! Salário de ${formatMoneyBRL(arrived.weeklySalary)}/sem.`,
+      likes: 11200 + Math.floor(Math.random() * 9000),
+      tone: 'hype'
+    });
+  }
+  return arrived;
 }
 
 /**
@@ -289,6 +324,72 @@ export function ensureCareerInitialized(career) {
   }
   if (!career.season) {
     career.season = buildNewSeason('sub20', career.club, career.calendar.year);
+  } else {
+    const s = career.season;
+    if (!DIVISIONS[s.divisionId]) s.divisionId = 'sub20';
+    const div = DIVISIONS[s.divisionId];
+    if (!s.divisionName) s.divisionName = div.name;
+    if (!s.stats || typeof s.stats !== 'object') {
+      s.stats = { matches: 0, goals: 0, assists: 0, tackles: 0, dribbles: 0, ratings: [] };
+    } else {
+      ['matches', 'goals', 'assists', 'tackles', 'dribbles'].forEach((k) => {
+        if (typeof s.stats[k] !== 'number' || Number.isNaN(s.stats[k])) s.stats[k] = 0;
+      });
+      if (!Array.isArray(s.stats.ratings)) s.stats.ratings = [];
+    }
+    if (!Array.isArray(s.standings)) s.standings = [];
+    if (s.standings.length < 8) {
+      const existingIds = new Set(s.standings.map((c) => c.id));
+      for (const tpl of div.clubs) {
+        if (s.standings.length >= 8) break;
+        if (existingIds.has(tpl.id)) continue;
+        s.standings.push({
+          id: tpl.id,
+          code: tpl.code,
+          name: tpl.name,
+          strength: tpl.strength,
+          pts: 0,
+          played: 0,
+          wins: 0,
+          draws: 0,
+          losses: 0,
+          gf: 0,
+          ga: 0
+        });
+        existingIds.add(tpl.id);
+      }
+    }
+    if (!s.playerClubId || !s.standings.some((c) => c.id === s.playerClubId)) {
+      const byCareerClub = career.club?.id ? s.standings.find((c) => c.id === career.club.id) : null;
+      if (byCareerClub) {
+        s.playerClubId = byCareerClub.id;
+      } else if (s.standings[0]) {
+        if (career.club?.id) s.standings[0].id = career.club.id;
+        if (career.club?.name) s.standings[0].name = career.club.name;
+        if (career.club?.code) s.standings[0].code = career.club.code;
+        s.playerClubId = s.standings[0].id;
+      }
+    }
+    const clampedRoundIdx = Array.isArray(s.schedule) && s.schedule.length
+      ? Math.max(0, Math.min(s.schedule.length - 1, (s.round || 1) - 1))
+      : 0;
+    const roundHasPlayer = Array.isArray(s.schedule) && s.schedule.length >= 2
+      ? (s.schedule[clampedRoundIdx] || []).some((fx) => fx.home === s.playerClubId || fx.away === s.playerClubId)
+      : false;
+    if (!Array.isArray(s.schedule) || s.schedule.length < 2 || !roundHasPlayer) {
+      s.schedule = generateDoubleRoundRobin(s.standings.map((c) => c.id));
+    }
+    s.round = Math.max(1, Math.min(s.schedule.length, s.round || 1));
+    if (
+      (s.phase === 'semi' && (!s.knockout?.semiPair || !s.knockout?.otherSemi)) ||
+      (s.phase === 'final' && !s.knockout?.finalPair)
+    ) {
+      s.phase = 'complete';
+      if (!s.champion) s.champion = getSortedStandings(s)[0]?.name || career.club?.name || 'Campeão';
+    }
+    if (typeof career.calendar?.year === 'number') {
+      s.year = career.calendar.year;
+    }
   }
   if (typeof career.coachTalkedThisWeek !== 'boolean') {
     career.coachTalkedThisWeek = false;
@@ -399,10 +500,12 @@ export function restOneDay(career) {
   career.energy = Math.min(100, career.energy + recovery);
   const gained = career.energy - before;
   const extraTxt = bonuses.dailyEnergyBonus > 0 ? ` (+${bonuses.dailyEnergyBonus} Casa)` : '';
+  const arrivedOffer = maybeArriveTransferOffer(career, 'day');
   return {
     ok: true,
     gained,
     houseBonus: bonuses.dailyEnergyBonus,
+    arrivedOffer,
     message: gained > 0
       ? `Dia de descanso! Energia +${gained}${extraTxt} (${career.energy}%).`
       : 'Você descansou bem e está com 100% de energia!'
@@ -450,11 +553,13 @@ export function trainAttribute(career, attrKey, bonusMultiplier = 1) {
 
   const meta = ATTR_META[attrKey];
   const casaNote = bonuses.trainXpMult > 1 ? ` (Casa ×${bonuses.trainXpMult.toFixed(2)})` : '';
+  const arrivedOffer = maybeArriveTransferOffer(career, 'day');
   return {
     ok: true,
     gainXp,
     leveledUp,
     newValue: career.attrs[attrKey],
+    arrivedOffer,
     message: leveledUp
       ? `Evolução! ${meta.label} subiu para ${career.attrs[attrKey]} (+${gainXp} XP${casaNote})!`
       : `Treino concluído: ${meta.label} +${gainXp} XP${casaNote}.`
@@ -514,26 +619,26 @@ export function buildMatchSequenceForCareer(career, opponent) {
   const pool = isDef
     ? [
         { type: 'tackle', label: 'Duelo 1x1 na Defesa', intro: 'Roube a bola e já arme o contra-ataque!' },
-        { type: 'buildup', label: 'Saída de Pressão', intro: 'Troque 2 passes até a zona verde para quebrar a marcação!', startAt: 'hero' },
-        { type: 'corner', label: 'Escanteio na Área', intro: 'Bola parada venenosa: cruze para a cabeça ou desvie pro gol!' },
-        { type: 'counter', label: 'Contra-Ataque 2×1', intro: 'Você e seu companheiro na cara do gol! Passe ou cavadinha!' },
+        { type: 'buildup', label: 'Saída de Pressão', intro: 'Deslize até a zona verde ou arme tabela!', startAt: 'hero' },
+        { type: 'corner', label: 'Escanteio na Área', intro: 'Deslize para cruzar na cabeça do colega!' },
+        { type: 'counter', label: 'Contra-Ataque 2×1', intro: 'Deslize p/ assistência ou encubra o goleiro!' },
         { type: 'freekick', label: 'Subida na Bola Parada', intro: 'Falta boa na entrada da área adversária!' },
-        { type: 'attack', label: 'Sobra na Entrada da Área', intro: 'Combine com o time até o gol!', startAt: 'mate' }
+        { type: 'attack', label: 'Sobra na Entrada da Área', intro: 'Deslize pro colega marcar ou bata colocado!', startAt: 'hero' }
       ]
     : isMid
       ? [
-          { type: 'playmaker', label: 'Passe Entrelinhas', intro: 'O centroavante infiltrou entre os zagueiros!', startAt: 'hero' },
-          { type: 'corner', label: 'Escanteio Decisivo', intro: 'Cobrança fechada buscando o cabeceio ou bicicleta!' },
-          { type: 'counter', label: 'Contra-Ataque 2×1', intro: 'Goleiro saiu! Decida na cavadinha ou passe pro lado!' },
-          { type: 'buildup', label: 'Construção sob Pressão', intro: 'Complete 2 passes até a zona avançada!', startAt: 'hero' },
+          { type: 'playmaker', label: 'Passe Entrelinhas', intro: 'Deslize até o colega para ele finalizar!', startAt: 'hero' },
+          { type: 'corner', label: 'Escanteio Decisivo', intro: 'Cobrança fechada: deslize pro cabeceio!' },
+          { type: 'counter', label: 'Contra-Ataque 2×1', intro: 'Goleiro saiu! Cavadinha ou deslize p/ lado!' },
+          { type: 'buildup', label: 'Construção sob Pressão', intro: 'Deslize até a zona verde ou tabele!', startAt: 'hero' },
           { type: 'freekick', label: 'Falta Frontal', intro: 'Chance de bater por fora da barreira!' },
           { type: 'penalty', label: 'Pênalti Decisivo', intro: 'Olho no goleiro! Decide o jogo!' }
         ]
       : [
-          { type: 'attack', label: 'Ataque Combinado', intro: 'A jogada começa no meio — toque pra você ou pro colega e decida!', startAt: 'mate' },
-          { type: 'counter', label: 'Contra-Ataque 2×1', intro: 'Velocidade máxima! Encubra o goleiro ou dê assistência!' },
-          { type: 'corner', label: 'Escanteio na Área', intro: 'Subida perigosa! Bata fechado p/ desviar de primeira!' },
-          { type: 'playmaker', label: 'Pivô e Assistência', intro: 'Companheiro entrou livre pelo corredor!', startAt: 'hero' },
+          { type: 'attack', label: 'Ataque Combinado', intro: 'Deslize até o colega livre ou bata pro gol!', startAt: 'hero' },
+          { type: 'counter', label: 'Contra-Ataque 2×1', intro: 'Velocidade! Cavadinha ou deslize p/ assistência!' },
+          { type: 'corner', label: 'Escanteio na Área', intro: 'Subida perigosa! Deslize fechado na área!' },
+          { type: 'playmaker', label: 'Pivô e Assistência', intro: 'Deslize pro companheiro livre balançar a rede!', startAt: 'hero' },
           { type: 'freekick', label: 'Falta Perigosa', intro: 'Capricha na curva!' },
           { type: 'penalty', label: 'Pênalti', intro: 'Estádio em silêncio — é só você e o goleiro!' }
         ];
@@ -687,7 +792,7 @@ export function recordMatchAndAdvance(career, summary) {
       simulateRoundLeaders(career);
       const table = getSortedStandings(s);
       const playerRank = table.findIndex((c) => c.id === s.playerClubId);
-      if (playerRank >= 0 && playerRank < 4) {
+      if (playerRank >= 0 && playerRank < 4 && table.length >= 4) {
         // Qualified for G4 Semifinals!
         const otherPair = playerRank === 0 || playerRank === 3
           ? { home: table[1].id, away: table[2].id }
@@ -698,9 +803,14 @@ export function recordMatchAndAdvance(career, summary) {
         s.phase = 'semi';
         s.knockout = { semiPair: playerSemi, otherSemi: otherPair, finalPair: null };
         notes.push('Classificado para a Semifinal do G4!');
+      } else if (playerRank >= 0 && playerRank < 2 && table.length >= 2) {
+        const oppFinal = table.find((c) => c.id !== s.playerClubId) || table[0];
+        s.phase = 'final';
+        s.knockout = { semiPair: null, otherSemi: null, finalPair: { home: s.playerClubId, away: oppFinal.id } };
+        notes.push('Classificado direto para a Grande Final!');
       } else {
         s.phase = 'complete';
-        s.champion = table[0].name;
+        s.champion = table[0]?.name || career.club?.name || 'Campeão';
         notes.push(`Fim de temporada (${playerRank + 1}º lugar). Inicie a próxima!`);
       }
     } else {
@@ -804,17 +914,18 @@ export function recordMatchAndAdvance(career, summary) {
   }
 
   // Etapa 4: check & unlock story chapters / life episodes
+  if (!won && !draw && career.story && !(career.story.completedEpisodes || []).includes('ep_tough_loss')) {
+    career.story.pendingToughLoss = true;
+  }
   const unlockedEp = checkAndUnlockStoryEpisodes(career);
   if (unlockedEp) {
     notes.push('Novo capítulo da história disponível na aba Jornada!');
   }
 
-  // Refresh market offers mid-season (round 7) and end of season
-  if (s.phase === 'complete' || (s.phase === 'league' && s.round === 7)) {
-    generateMarketOffers(career, getEffectiveCareerOvr(career), 'all', DIVISIONS, agent);
-    if (s.phase === 'complete') {
-      notes.push('Janela de transferências aberta na aba Mercado!');
-    }
+  // Gradual transfer offer arrival only during open transfer windows (when listed or post-season high OVR)
+  const arrivedOffer = maybeArriveTransferOffer(career, 'match');
+  if (arrivedOffer) {
+    notes.push(`📩 Proposta chegou do ${arrivedOffer.clubName} (${arrivedOffer.divisionShort}) na aba Mercado!`);
   }
 
   // Natural rest overnight after matchday
@@ -889,9 +1000,13 @@ export function requestMarketOffers(career, preferredKind = 'all') {
 }
 
 export function acceptCareerOffer(career, offerId, customName) {
+  if (!getTransferWindowStatus(career).isOpen) {
+    return { ok: false, message: 'A Janela de Transferências está fechada neste momento!' };
+  }
   const res = acceptMarketOffer(career, offerId, customName, buildNewSeason);
   if (res.ok) {
     career.objectives = createInitialObjectives(career.player.position);
+    if (career.story) career.story.pendingTransferClub = res.clubName;
     ensureWorldCareerFields(career);
     pushSocialPost(career, {
       handle: '@FabrizioGinga',
@@ -901,6 +1016,20 @@ export function acceptCareerOffer(career, offerId, customName) {
       tone: 'hype'
     });
     checkAndUnlockStoryEpisodes(career);
+  }
+  return res;
+}
+
+export function rejectCareerOffer(career, offerId) {
+  const res = rejectMarketOffer(career, offerId);
+  if (res.ok && res.offer) {
+    pushSocialPost(career, {
+      handle: '@ArquibancadaFC',
+      badge: 'LEALDADE',
+      text: `${career.player?.name || 'Craque'} recusou oferta de ${res.offer.clubName} e segue firme no ${career.club?.name || 'clube'}!`,
+      likes: 15200 + Math.floor(Math.random() * 11000),
+      tone: 'positive'
+    });
   }
   return res;
 }
@@ -915,18 +1044,18 @@ export function buildSelecaoMatchSequence(career, opponent) {
   const templates = isDef
     ? [
         { type: 'tackle', label: 'Duelo pela Seleção', intro: 'Roube a bola e lance o contra-ataque!' },
-        { type: 'buildup', label: 'Saída de Bola Canarinho', intro: 'Troque 2 passes sob pressão até a zona verde!', startAt: 'hero' },
-        { type: 'corner', label: 'Escanteio do Brasil', intro: 'Subida na área para cabecear pro gol!' },
-        { type: 'counter', label: 'Contra-Ataque da Seleção', intro: '2×1 na cara do goleiro rival!' },
+        { type: 'buildup', label: 'Saída de Bola Canarinho', intro: 'Deslize até a zona verde ou arme tabela!', startAt: 'hero' },
+        { type: 'corner', label: 'Escanteio do Brasil', intro: 'Deslize fechado na área para o cabeceio!' },
+        { type: 'counter', label: 'Contra-Ataque da Seleção', intro: '2×1 na cara do goleiro — passe ou cavadinha!' },
         { type: 'freekick', label: 'Falta da Amarelinha', intro: 'Você subiu para bater com categoria!' },
-        { type: 'attack', label: 'Sobra na Grande Área', intro: 'Trabalhe com o ataque até a rede!', startAt: 'mate' }
+        { type: 'attack', label: 'Sobra na Grande Área', intro: 'Deslize pro colega ou finalize pro gol!', startAt: 'hero' }
       ]
     : [
-        { type: 'buildup', label: 'Tiki-Taka da Seleção', intro: 'Quebre a marcação alta com 2 passes até a zona verde!', startAt: 'hero' },
-        { type: 'counter', label: 'Contra-Ataque Canarinho', intro: 'Goleiro saiu! Cavadinha ou assistência!' },
-        { type: 'corner', label: 'Escanteio na Área', intro: 'Cruzamento venenoso pro cabeceio ou bicicleta!' },
+        { type: 'buildup', label: 'Tiki-Taka da Seleção', intro: 'Deslize até a zona verde ou tabele!', startAt: 'hero' },
+        { type: 'counter', label: 'Contra-Ataque Canarinho', intro: 'Goleiro saiu! Cavadinha ou deslize p/ lado!' },
+        { type: 'corner', label: 'Escanteio na Área', intro: 'Deslize fechado buscando o cabeceio ou bicicleta!' },
         { type: 'freekick', label: 'Falta na Meia-Lua', intro: 'O estádio inteiro canta o hino — capricha na curva!' },
-        { type: 'playmaker', label: 'Assistência de Craque', intro: 'Companheiro da Seleção infiltrou entre os zagueiros!', startAt: 'hero' },
+        { type: 'playmaker', label: 'Assistência de Craque', intro: 'Deslize até o colega livre para marcar!', startAt: 'hero' },
         { type: 'penalty', label: 'Pênalti pelo Brasil', intro: 'Coração na mão — só você e o goleiro!' }
       ];
 

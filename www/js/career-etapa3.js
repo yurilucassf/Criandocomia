@@ -355,6 +355,11 @@ export function ensureEtapa3Fields(career) {
   } else if (typeof career.careerTotals.ballonDor !== 'number') {
     career.careerTotals.ballonDor = 0;
   }
+  const boTrophies = (career.trophies || []).filter((t) => t.kind === 'ballonDor').length;
+  career.careerTotals.ballonDor = Math.max(career.careerTotals.ballonDor || 0, boTrophies);
+  if (!career.transferStatus || typeof career.transferStatus !== 'object') {
+    career.transferStatus = { listedKind: null, requestedWeek: 0, rejectedCount: 0 };
+  }
 
   // Sync effective boot bonuses & color into player model config
   const boot = getBootById(career.equippedBootId);
@@ -585,6 +590,117 @@ export function generateMarketOffers(career, currentOvr, preferredKind = 'all', 
   return offers;
 }
 
+export function getTransferWindowStatus(career) {
+  const phase = career?.season?.phase || 'league';
+  const round = career?.season?.round || 1;
+  if (phase === 'complete') {
+    return { isOpen: true, id: 'post', badge: '🟢 Janela Aberta', detail: 'Janela Pós-Temporada · Aberta' };
+  }
+  if (phase === 'league' && round <= 2) {
+    return { isOpen: true, id: 'start', badge: '🟢 Janela Aberta', detail: 'Início de Temporada · Aberta até Rodada 2' };
+  }
+  if (phase === 'league' && round >= 7 && round <= 9) {
+    return { isOpen: true, id: 'mid', badge: '🟢 Janela Aberta', detail: 'Meio de Temporada · Aberta (Rodadas 7–9)' };
+  }
+  const nextOpen = phase === 'league' && round < 7
+    ? `Abre na Rodada 7 (atual: ${round})`
+    : 'Abre ao final da temporada';
+  return { isOpen: false, id: 'closed', badge: '🔒 Janela Fechada', detail: nextOpen };
+}
+
+export function setTransferListingRequest(career, kind) {
+  ensureEtapa3Fields(career);
+  if (kind !== null && !getTransferWindowStatus(career).isOpen) {
+    return {
+      ok: false,
+      message: 'Pedidos de venda ou empréstimo só podem ser feitos com a Janela de Transferências aberta!'
+    };
+  }
+  career.transferStatus.listedKind = kind;
+  career.transferStatus.requestedWeek = kind ? (career.calendar?.week || 1) : 0;
+  if (!kind) {
+    return { ok: true, message: 'Você retirou o pedido de saída. Foco total no clube atual!' };
+  }
+  return {
+    ok: true,
+    message: kind === 'loan'
+      ? 'Pedido de empréstimo registrado! Propostas chegarão nos próximos dias e jogos.'
+      : 'Você foi colocado à venda! Propostas de clubes chegarão nos próximos dias e jogos.'
+  };
+}
+
+export function generateSingleIncomingOffer(career, currentOvr, kind = 'transfer', divisionsMap = {}, agentMods = null) {
+  ensureEtapa3Fields(career);
+  if ((career.marketOffers || []).length >= 3) return { arrived: null };
+  const curDivId = career.season?.divisionId || 'sub20';
+  const curClubId = career.season?.playerClubId;
+  const existingClubIds = new Set((career.marketOffers || []).map((o) => o.clubId));
+  const salaryMult = agentMods?.salaryMult || 1;
+  const bonusMult = agentMods?.bonusMult || 1;
+
+  let targetDivId = 'serieC';
+  if (kind === 'loan') {
+    targetDivId = curDivId === 'sub20' ? 'serieC' : curDivId;
+  } else if (currentOvr >= 74 || agentMods?.unlockChampions) {
+    targetDivId = Math.random() < 0.6 ? 'championsElite' : 'europaLiga';
+  } else if (currentOvr >= 66 || agentMods?.unlockEurope) {
+    targetDivId = Math.random() < 0.62 ? 'europaLiga' : 'serieA';
+  } else if (curDivId === 'serieA') {
+    targetDivId = Math.random() < 0.45 ? 'europaLiga' : 'serieA';
+  } else if (curDivId === 'serieB') {
+    targetDivId = Math.random() < 0.65 ? 'serieA' : 'serieB';
+  } else if (curDivId === 'serieC') {
+    targetDivId = Math.random() < 0.65 ? 'serieB' : 'serieA';
+  } else {
+    targetDivId = Math.random() < 0.55 ? 'serieC' : 'serieB';
+  }
+
+  const div = divisionsMap[targetDivId] || EUROPEAN_DIVISIONS[targetDivId] || EUROPEAN_DIVISIONS.europaLiga;
+  const candidates = (div.clubs || []).filter((c) => c.id !== curClubId && !existingClubIds.has(c.id));
+  const fallback = (div.clubs || []).filter((c) => c.id !== curClubId);
+  const pool = candidates.length ? candidates : fallback.length ? fallback : (div.clubs || []);
+  const club = pool[Math.floor(Math.random() * pool.length)];
+  if (!club) return { arrived: null };
+
+  const base = getBaseWeeklySalaryForDivision(div.id);
+  const isLoan = kind === 'loan';
+  const mult = isLoan ? (1.02 * salaryMult) : ((1.08 + Math.max(0, currentOvr - 60) * 0.015) * salaryMult);
+  const weeklySalary = Math.round(base * mult);
+  const offer = {
+    id: `${isLoan ? 'loan' : 'tr'}-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+    kind: isLoan ? 'loan' : 'transfer',
+    clubId: club.id,
+    clubName: club.name,
+    divisionId: div.id,
+    divisionName: div.name,
+    divisionShort: div.shortName,
+    weeklySalary,
+    signingBonus: Math.round(weeklySalary * (isLoan ? 2 : div.id === 'championsElite' ? 6 : div.id === 'europaLiga' ? 5 : 3.5) * bonusMult),
+    role: isLoan
+      ? 'Empréstimo · Titular Garantido'
+      : div.id === 'championsElite' || div.id === 'europaLiga'
+        ? 'Contrato Europeu'
+        : 'Transferência Definitiva'
+  };
+  career.marketOffers.push(offer);
+  return { arrived: offer };
+}
+
+export function rejectMarketOffer(career, offerId) {
+  ensureEtapa3Fields(career);
+  const idx = (career.marketOffers || []).findIndex((o) => o.id === offerId);
+  if (idx < 0) return { ok: false, message: 'Proposta não encontrada.' };
+  const [offer] = career.marketOffers.splice(idx, 1);
+  career.coachTrust = Math.min(100, (career.coachTrust || 50) + 2);
+  career.fanSupport = Math.min(100, (career.fanSupport || 30) + 3);
+  career.transferStatus.rejectedCount = (career.transferStatus.rejectedCount || 0) + 1;
+  return {
+    ok: true,
+    offer,
+    message: `Proposta do ${offer.clubName} recusada! Torcida aplaudiu sua lealdade.`
+  };
+}
+
 export function acceptMarketOffer(career, offerId, customName, buildSeasonFn) {
   const offer = career.marketOffers.find((o) => o.id === offerId);
   if (!offer) return { ok: false, message: 'Proposta expirada.' };
@@ -612,6 +728,7 @@ export function acceptMarketOffer(career, offerId, customName, buildSeasonFn) {
   career.coachTrust = offer.kind === 'loan' ? 72 : 62;
   career.fanSupport = offer.kind === 'loan' ? Math.max(25, Math.round(career.fanSupport * 0.65)) : Math.max(30, Math.round(career.fanSupport * 0.55));
   career.marketOffers = [];
+  if (career.transferStatus) career.transferStatus.listedKind = null;
   career.calendar.week = 1;
   career.calendar.dayIndex = 0;
   career.energy = 100;

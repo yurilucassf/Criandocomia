@@ -40,6 +40,14 @@ Jogo de carreira de futebol **3D mobile-first** em português, jogado por desliz
 - **Casa 3D Viva:** seu avatar e visitante (Biel/Dona Helena) dentro da casa, mural de até 5 camisas históricas emolduradas, modo **Dia/Noite** (luzes quentes, piscina brilhando, tela gamer e faróis acesos), aba **Barbearia/Visual** ao vivo e **Investimentos** que geram renda passiva semanal.
 - **Mundo Vivo da Carreira (`world-career.js`):** **GingaGram** (seguidores + feed pós-jogo + coletivas/dilemas), seletor de dificuldade (`Casual` / `Craque` / `Lenda`), **Empresários & Agenciamento**, **Química de Dupla** em campo (com reencontro com o Biel na Série A/Europa), **Artilharia & Garçons** da liga, alerta médico com recuperação no Spa/Crioterapia e **Museu / Histórico de Temporadas**.
 
+## Etapa 7 — `v9`
+- **Passe 100% por deslize**: clique curto mostra dica sem desperdiçar o lance; arrastar para um colega destaca `PASSE →` e executa o passe/tabela.
+- **Física realista de chute e goleiro**: velocidade calibrada (55–106 km/h), rasteiro real, dispersão em força máxima e tempo de reação humano do goleiro (engano por curva Magnus, visão na falta, contrapé).
+- **Gols do adversário**: ataques rivais reais durante a partida entre os lances do jogador, com placares autênticos e narração adaptada por fase (Rua, Terrão, Base, Profissional e Seleção).
+- **Casa 3D sem cortes & Bens 3D**: projeção `setViewOffset` enquadrando toda a casa, piscina e garagem sem cortes, modo Dia ensolarado, botão `⛶ Ampliar` e catálogo expandido (7 casas e 9 carros com Patrimônio Total).
+- **Janela de Transferências & Contrato Animado**: pedidos de venda/empréstimo só dentro da janela, propostas chegando gradualmente ao avançar dias/jogos e modal oficial de contrato com assinatura SVG e carimbo ao assinar ou recusar.
+- **UX direta**: botões normais em grade no Criador, Treino Livre (com sequência/recorde), Bens 3D e Clube, `@GingaGram` interativo, Diário da Carreira, prévia de backup e correção de G4/artilharia.
+
 ## Etapa 6 — `v8` (Implementada)
 - **Controle 100% do Seu Atleta & Assistência IA:** você sempre controla apenas o seu jogador (`★ VOCÊ #N`), inclusive em ataques e escanteios. Ao tocar em um companheiro (`⚽`), ele finaliza automaticamente para o gol (gerando sua assistência real!), ou devolve uma **tabela 1-2** (`⇄`) no meio-campo na saída de pressão. Badges maiores e sensíveis ao toque direto no nome do colega.
 - **Nova Navegação UX/UI Mobile (Bottom Navigation Bar):** dock inferior ergonômico com 6 ícones SVG e pontos de notificação ao vivo (`Jornada`, `Treinos`, `Casa 3D`, `Mercado`, `Loja`, `Clube`), cabeçalho compacto de 2 linhas, **Matchday Hero Card** sem rolagem na aba `Jornada`, CTA de retorno prioritário na tela inicial, stepper guiado `1 → 2 → 3` no Criador, paleta **Obsidian Slate & Electric Lime** unificada e transições suaves.

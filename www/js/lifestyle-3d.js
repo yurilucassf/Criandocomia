@@ -22,6 +22,19 @@ export const HOMES_CATALOG = [
     desc: 'Casa simples e acolhedora de Dona Helena.'
   },
   {
+    id: 'studio-ct',
+    name: 'Studio Perto do CT',
+    price: 8500,
+    comfort: 18,
+    prestige: 12,
+    energyBonus: 1,
+    floorColor: '#cbd5e1',
+    wallColor: '#f8fafc',
+    hasPool: false,
+    infinityPool: false,
+    desc: 'Compacto e prático para descansar entre treinos duplos.'
+  },
+  {
     id: 'apto-moderno',
     name: 'Loft Moderno',
     price: 18000,
@@ -33,6 +46,19 @@ export const HOMES_CATALOG = [
     hasPool: false,
     infinityPool: false,
     desc: 'Piso de madeira nobre, varanda de vidro e vaga privativa.'
+  },
+  {
+    id: 'cobertura-mar',
+    name: 'Cobertura Beira-Mar',
+    price: 52000,
+    comfort: 42,
+    prestige: 38,
+    energyBonus: 3,
+    floorColor: '#d4b895',
+    wallColor: '#f8fafc',
+    hasPool: true,
+    infinityPool: false,
+    desc: 'Terraço gourmet panorâmico e piscina privativa.'
   },
   {
     id: 'vila-condominio',
@@ -59,6 +85,19 @@ export const HOMES_CATALOG = [
     hasPool: true,
     infinityPool: true,
     desc: 'Arquitetura em mármore e vidro, piscina infinita e showroom.'
+  },
+  {
+    id: 'palacio-euro',
+    name: 'Palácio Europeu VIP',
+    price: 720000,
+    comfort: 120,
+    prestige: 140,
+    energyBonus: 10,
+    floorColor: '#f8fafc',
+    wallColor: '#ffffff',
+    hasPool: true,
+    infinityPool: true,
+    desc: 'Residência de Bola de Ouro com heliponto e piscina infinita.'
   }
 ];
 
@@ -289,12 +328,28 @@ export const CARS_CATALOG = [
     desc: 'Primeiro carro próprio — liberdade para ir ao CT!'
   },
   {
+    id: 'hatch-gt',
+    name: 'Hatch Turbo GT',
+    price: 21000,
+    prestige: 19,
+    kind: 'hatch',
+    desc: 'Esportivo compacto ágil e estiloso na saída do treino.'
+  },
+  {
     id: 'sedan-exec',
     name: 'Sedan Turbo Executivo',
     price: 36000,
     prestige: 26,
     kind: 'sedan',
     desc: 'Conforto e presença de titular profissional.'
+  },
+  {
+    id: 'picape-4x4',
+    name: 'Picape 4x4 Luxo',
+    price: 64000,
+    prestige: 35,
+    kind: 'suv',
+    desc: 'Força e espaço de sobra para levar a família toda.'
   },
   {
     id: 'suv-blindado',
@@ -319,6 +374,14 @@ export const CARS_CATALOG = [
     prestige: 110,
     kind: 'supercar',
     desc: 'Obra de arte sobre rodas — ícone mundial de mídia.'
+  },
+  {
+    id: 'hypercar-lenda',
+    name: 'Hypercar Edição Lenda',
+    price: 850000,
+    prestige: 155,
+    kind: 'supercar',
+    desc: 'Edição exclusiva para campeões mundiais e Bolas de Ouro.'
   }
 ];
 
@@ -434,6 +497,29 @@ export function getLifestyleBonuses(career) {
     trainXpMult,
     sponsorMult
   };
+}
+
+export function calculatePatrimonioTotal(career, investmentsCatalog = []) {
+  if (!career) return 0;
+  ensureLifestyleFields(career);
+  const ls = career.lifestyle;
+  let total = Math.max(0, Number(career.wallet) || 0);
+  (ls.ownedHomes || []).forEach((id) => {
+    total += getHomeById(id)?.price || 0;
+  });
+  (ls.ownedCars || []).forEach((id) => {
+    total += getCarById(id)?.price || 0;
+  });
+  (ls.ownedFurniture || []).forEach((id) => {
+    total += getFurnitureById(id)?.price || 0;
+  });
+  if (Array.isArray(career.investments) && Array.isArray(investmentsCatalog)) {
+    career.investments.forEach((id) => {
+      const inv = investmentsCatalog.find((x) => x.id === id);
+      if (inv) total += inv.price || 0;
+    });
+  }
+  return Math.round(total);
 }
 
 export function buyOrSelectHome(career, homeId) {
@@ -1104,14 +1190,14 @@ export function buildLifestyleDiorama(lifestyle, trophyCount = 0, options = {}) 
   // Architectural base plinth
   const grassBase = new THREE.Mesh(
     new THREE.BoxGeometry(11.6, 0.34, 8.2),
-    trackMat(new THREE.MeshStandardMaterial({ color: nightMode ? '#0f2916' : '#1f4d27', roughness: 0.92 }))
+    trackMat(new THREE.MeshStandardMaterial({ color: nightMode ? '#0f2916' : '#2e7d32', roughness: 0.9 }))
   );
   grassBase.position.set(0, -0.17, 0);
   grassBase.receiveShadow = true;
   root.add(grassBase);
 
   // Cutaway interior home floor (x: -4.9..+1.7, z: -3.2..+2.2)
-  const floorKind = home.id === 'mansao-fc' ? 'marble' : home.id === 'apto-moderno' || home.id === 'vila-condominio' ? 'wood' : 'tile';
+  const floorKind = home.id === 'mansao-fc' || home.id === 'palacio-euro' ? 'marble' : home.id === 'apto-moderno' || home.id === 'vila-condominio' || home.id === 'cobertura-mar' ? 'wood' : 'tile';
   const floorTex = trackTex(makeFloorTexture(home.floorColor, floorKind));
   const floorMesh = new THREE.Mesh(
     new THREE.BoxGeometry(6.8, 0.14, 5.4),
@@ -1122,8 +1208,8 @@ export function buildLifestyleDiorama(lifestyle, trophyCount = 0, options = {}) 
   root.add(floorMesh);
 
   // Back & Left cutaway walls
-  const wallMat = trackMat(new THREE.MeshStandardMaterial({ color: home.wallColor, roughness: 0.8 }));
-  const trimMat = trackMat(new THREE.MeshStandardMaterial({ color: home.id === 'mansao-fc' ? '#a3e635' : '#334155', roughness: 0.45 }));
+  const wallMat = trackMat(new THREE.MeshStandardMaterial({ color: nightMode ? home.wallColor : '#ffffff', roughness: 0.75 }));
+  const trimMat = trackMat(new THREE.MeshStandardMaterial({ color: home.id === 'mansao-fc' || home.id === 'palacio-euro' ? '#a3e635' : '#334155', roughness: 0.45 }));
 
   const backWall = new THREE.Mesh(new THREE.BoxGeometry(6.8, 2.55, 0.18), wallMat);
   backWall.position.set(-1.6, 1.38, -3.2);
@@ -1146,7 +1232,7 @@ export function buildLifestyleDiorama(lifestyle, trophyCount = 0, options = {}) 
   // Interior window on left wall (dark sky at night, sky blue by day)
   const windowGlass = new THREE.Mesh(
     new THREE.PlaneGeometry(2.2, 1.15),
-    trackMat(new THREE.MeshBasicMaterial({ color: nightMode ? '#0f172a' : '#bae6fd' }))
+    trackMat(new THREE.MeshBasicMaterial({ color: nightMode ? '#0f172a' : '#7dd3fc' }))
   );
   windowGlass.rotation.y = Math.PI / 2;
   windowGlass.position.set(-4.85, 1.55, -0.6);
@@ -1196,11 +1282,11 @@ export function buildLifestyleDiorama(lifestyle, trophyCount = 0, options = {}) 
     const poolWater = new THREE.Mesh(
       new THREE.BoxGeometry(home.infinityPool ? 3.5 : 3.0, 0.11, 1.2),
       trackMat(new THREE.MeshStandardMaterial({
-        color: '#06b6d4',
-        emissive: '#0284c7',
-        emissiveIntensity: nightMode ? 0.82 : 0.32,
+        color: nightMode ? '#06b6d4' : '#22d3ee',
+        emissive: nightMode ? '#0284c7' : '#06b6d4',
+        emissiveIntensity: nightMode ? 0.82 : 0.45,
         roughness: 0.1,
-        metalness: 0.2
+        metalness: 0.15
       }))
     );
     poolWater.position.set(-1.6, 0.08, 3.08);
@@ -1253,7 +1339,7 @@ export function buildLifestyleDiorama(lifestyle, trophyCount = 0, options = {}) 
     animatePlayerPose(heroAvatar, 'cel_arms', 0.6);
     root.add(heroAvatar);
 
-    if ((lifestyle?.familyJoy ?? 65) >= 65 || trophyCount >= 1) {
+    if ((lifestyle?.familyJoy ?? 65) >= 65 || trophyCount >= 1 || Boolean(options.hasRecentEvent)) {
       const visitorAvatar = buildPlayerModel({
         shirtColor: trophyCount >= 1 ? '#facc15' : '#7c3aed',
         trimColor: '#f8fafc',
